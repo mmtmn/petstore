@@ -117,6 +117,15 @@ omni instances list
 omni instances qr <instance-id> --watch
 ```
 
+If QR codes expire too many times, Omni pauses QR generation until you manually reconnect:
+
+```bash
+omni instances connect <instance-id> --force-new-qr
+omni instances qr <instance-id> --no-watch
+```
+
+Scan immediately; Baileys QR codes expire quickly.
+
 Register this repo's Genie agent:
 
 ```bash
