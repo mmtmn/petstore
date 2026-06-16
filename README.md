@@ -1,6 +1,6 @@
 # Agente Conversacional no WhatsApp - PetCare Concierge
 
-Agente para WhatsApp que atende uma operacao de pet shop, adocao e clinica veterinaria. O canal e o WhatsApp via Omni/Baileys; a orquestracao do agente e o Genie; a capacidade real vem de uma camada local de ferramentas com SQLite, HTTP API, CLI e MCP.
+Agente para WhatsApp que atende uma operacao de pet shop, adocao e clinica veterinaria. O canal e o WhatsApp via Omni/Baileys; a orquestracao do agente e o Genie; a capacidade real vem de uma camada local de ferramentas com SQLite, Postgres, HTTP API, CLI e MCP.
 
 ## O Que Ele Faz
 
@@ -10,6 +10,9 @@ Agente para WhatsApp que atende uma operacao de pet shop, adocao e clinica veter
 - Faz triagem veterinaria por regras de seguranca e cria solicitacao de consulta.
 - Reserva produtos e reduz estoque.
 - Cria notificacoes internas para equipe de veterinaria, adocao e estoque.
+- Roda uma simulacao operacional automatica da loja persistida em Postgres.
+- Permite que usuarios de WhatsApp assumam papeis: `owner`, `vet`, `clerk`, `delivery`, `pet_owner` ou `pet_adopter`.
+- Usa codigos de ativacao por WhatsApp para rotear mensagens do papel correto para o chat correto.
 
 ## Arquitetura
 
@@ -29,7 +32,7 @@ NATS: omni.message.<instance>.<chat>
 Genie omni bridge -> petcare-concierge agent (provider: codex)
   |
   v
-./petcare-tool -> Bun/TypeScript service -> SQLite
+./petcare-tool -> Bun/TypeScript service -> SQLite + Postgres ops
   |
   v
 omni.reply.<instance>.<chat> -> WhatsApp
@@ -40,6 +43,7 @@ The same domain layer is also exposed as:
 - HTTP API: `bun run dev`
 - MCP server: `bun run mcp`
 - Codex/Claude-friendly CLI: `bun run petcare -- ...`
+- Operations daemon: `bun run ops:daemon`
 
 ## Why This Design
 
@@ -58,6 +62,7 @@ Sources are listed in [docs/literature-review.md](docs/literature-review.md).
 - Node 22+ only for ecosystem compatibility
 - PM2 for Omni process management (`bun add -g pm2`)
 - tmux for Genie Omni sessions (`sudo apt install -y tmux` on Ubuntu)
+- Postgres 15+ for the operations simulator
 - A working Codex or Claude Code setup for Genie
 - Omni installed and authenticated
 - Genie installed
@@ -92,6 +97,55 @@ bun run petcare -- inventory-search --query "racao sensivel" --species dog --lim
 bun run petcare -- adoptions --species cat --limit 5
 bun run petcare -- triage --description "vomitando e sem comer"
 ```
+
+## Postgres Operations Simulator
+
+Start Postgres and run migrations:
+
+```bash
+docker compose up -d postgres
+export PETCARE_POSTGRES_URL=postgres://petstore:petstore@localhost:5432/petstore
+bun run ops:migrate
+```
+
+Create or claim WhatsApp role subscriptions:
+
+```bash
+bun run petcare -- role-code --role owner --display-name Thiago --phone +5511999999999
+bun run petcare -- role-claim --code OWN-ABC123 --chat-id 5511999999999@s.whatsapp.net --instance-id <instance-id>
+bun run petcare -- role-start --role vet --chat-id 5511999999999@s.whatsapp.net --instance-id <instance-id>
+bun run petcare -- role-change --role clerk --chat-id 5511999999999@s.whatsapp.net
+bun run petcare -- role-stop --chat-id 5511999999999@s.whatsapp.net
+```
+
+Run one automatic simulation tick:
+
+```bash
+bun run ops:tick
+bun run petcare -- role-inbox --chat-id 5511999999999@s.whatsapp.net --mark-read true
+bun run petcare -- owner-report
+```
+
+Run continuous automatic simulation:
+
+```bash
+PETCARE_OPS_TICK_MS=300000 bun run ops:daemon
+```
+
+The simulator persists to Postgres:
+
+- `ops_role_subscriptions`: active WhatsApp role bindings and activation codes.
+- `ops_events`: sales, expenses, late staff, delivery negotiation, vet work, adoption checks.
+- `ops_role_messages`: role-targeted messages routed by activation code and WhatsApp chat id.
+
+Role behavior covered:
+
+- `owner`: receives reports, finances, accounting signals, hiring/firing and delivery negotiation alerts.
+- `vet`: handles pets under care, medication, surgery, client meetings, schedules, lateness and firing risk.
+- `clerk`: schedule, lateness, cash register and inventory updates.
+- `delivery`: delivery price negotiation, medication/item delivery, arrival schedule, lateness and firing risk.
+- `pet_owner`: has pets, budget pressure, vet scheduling when sick, and retail purchases when out of items.
+- `pet_adopter`: adoption screening, vet clearance, pet-count checks and previous-care checks.
 
 ## Genie + Omni + WhatsApp Setup
 
@@ -186,6 +240,10 @@ Examples the agent can run inside a turn:
 ./petcare-tool book-appointment --guardian-name "Ana" --phone "+5511999999999" --pet-name "Nina" --species dog --reason "vomitando" --preferred-window "hoje a tarde"
 ./petcare-tool adoption-lead --pet-id pet-luna --guardian-name "Ana" --phone "+5511999999999" --housing "apartamento" --experience "ja teve cachorro"
 ./petcare-tool reserve --customer-name "Ana" --phone "+5511999999999" --item prod-cat-litter:2
+./petcare-tool role-start --role owner
+./petcare-tool role-claim --code OWN-ABC123
+./petcare-tool role-inbox --mark-read true
+./petcare-tool owner-report
 ```
 
 In an Omni turn, the agent must reply with `omni say "..."` and close with `omni done "..."`.

@@ -1,0 +1,192 @@
+import { describe, expect, test } from 'bun:test';
+import { generateActivationCode, OpsService, type OpsStore } from '../src/ops/service';
+import { parseOpsRole } from '../src/ops/roles';
+import type { OpsEvent, OpsMessageStatus, OpsRole, OpsRoleMessage, OwnerReport, RoleSubscription } from '../src/ops/types';
+
+class MemoryOpsStore implements OpsStore {
+  subscriptions: RoleSubscription[] = [];
+  events: OpsEvent[] = [];
+  messages: OpsRoleMessage[] = [];
+
+  async migrate(): Promise<void> {}
+
+  async close(): Promise<void> {}
+
+  async createSubscription(input: {
+    role: OpsRole;
+    displayName: string;
+    phone?: string;
+    whatsappInstanceId?: string;
+    whatsappChatId?: string;
+    activationCode: string;
+    status: 'active' | 'paused' | 'stopped';
+  }): Promise<RoleSubscription> {
+    const sub = this.subscription(input);
+    this.subscriptions.push(sub);
+    return sub;
+  }
+
+  async upsertChatSubscription(input: {
+    role: OpsRole;
+    displayName: string;
+    phone?: string;
+    whatsappInstanceId?: string;
+    whatsappChatId: string;
+    activationCode: string;
+  }): Promise<RoleSubscription> {
+    const existing = this.subscriptions.find((sub) => sub.whatsappChatId === input.whatsappChatId);
+    if (existing) {
+      existing.role = input.role;
+      existing.activationCode = input.activationCode;
+      existing.status = 'active';
+      return existing;
+    }
+    return this.createSubscription({ ...input, status: 'active' });
+  }
+
+  async claimCode(code: string, context: { chatId: string; instanceId: string; displayName?: string; phone?: string }): Promise<RoleSubscription | null> {
+    const sub = this.subscriptions.find((item) => item.activationCode === code && item.status !== 'stopped');
+    if (!sub) return null;
+    sub.whatsappChatId = context.chatId;
+    sub.whatsappInstanceId = context.instanceId;
+    sub.status = 'active';
+    return sub;
+  }
+
+  async findSubscriptionByChat(chatId: string): Promise<RoleSubscription | null> {
+    return this.subscriptions.find((sub) => sub.whatsappChatId === chatId) ?? null;
+  }
+
+  async updateSubscriptionStatus(id: string, status: 'active' | 'paused' | 'stopped'): Promise<RoleSubscription> {
+    const sub = this.mustSub(id);
+    sub.status = status;
+    return sub;
+  }
+
+  async updateSubscriptionRole(id: string, role: OpsRole, activationCode: string): Promise<RoleSubscription> {
+    const sub = this.mustSub(id);
+    sub.role = role;
+    sub.activationCode = activationCode;
+    return sub;
+  }
+
+  async listActiveSubscriptions(role?: OpsRole): Promise<RoleSubscription[]> {
+    return this.subscriptions.filter((sub) => sub.status === 'active' && (!role || sub.role === role));
+  }
+
+  async createEvent(input: Omit<OpsEvent, 'id' | 'createdAt'>): Promise<OpsEvent> {
+    const event: OpsEvent = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), ...input };
+    this.events.push(event);
+    return event;
+  }
+
+  async createRoleMessage(input: {
+    subscription: RoleSubscription;
+    routingCode: string;
+    title: string;
+    body: string;
+    eventId?: string;
+  }): Promise<OpsRoleMessage> {
+    const message: OpsRoleMessage = {
+      id: crypto.randomUUID(),
+      subscriptionId: input.subscription.id,
+      role: input.subscription.role,
+      whatsappInstanceId: input.subscription.whatsappInstanceId ?? null,
+      whatsappChatId: input.subscription.whatsappChatId ?? null,
+      routingCode: input.routingCode,
+      title: input.title,
+      body: input.body,
+      status: 'pending',
+      eventId: input.eventId ?? null,
+      createdAt: new Date().toISOString(),
+    };
+    this.messages.push(message);
+    return message;
+  }
+
+  async listMessagesForChat(chatId: string, status?: OpsMessageStatus): Promise<OpsRoleMessage[]> {
+    return this.messages.filter((message) => message.whatsappChatId === chatId && (!status || message.status === status));
+  }
+
+  async markMessagesRead(ids: string[]): Promise<void> {
+    for (const message of this.messages) if (ids.includes(message.id)) message.status = 'read';
+  }
+
+  async markMessagesSent(ids: string[]): Promise<void> {
+    for (const message of this.messages) if (ids.includes(message.id)) message.status = 'sent';
+  }
+
+  async ownerReport(): Promise<OwnerReport> {
+    return {
+      revenueCents: this.events.filter((event) => event.amountCents > 0).reduce((sum, event) => sum + event.amountCents, 0),
+      expenseCents: this.events.filter((event) => event.amountCents < 0).reduce((sum, event) => sum + event.amountCents, 0),
+      netCents: this.events.reduce((sum, event) => sum + event.amountCents, 0),
+      eventCount: this.events.length,
+      lateStaffEvents: this.events.filter((event) => event.kind.includes('late')).length,
+      openMessages: this.messages.filter((message) => message.status === 'pending').length,
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  private subscription(input: {
+    role: OpsRole;
+    displayName: string;
+    phone?: string;
+    whatsappInstanceId?: string;
+    whatsappChatId?: string;
+    activationCode: string;
+    status: 'active' | 'paused' | 'stopped';
+  }): RoleSubscription {
+    return {
+      id: crypto.randomUUID(),
+      role: input.role,
+      displayName: input.displayName,
+      phone: input.phone ?? null,
+      whatsappInstanceId: input.whatsappInstanceId ?? null,
+      whatsappChatId: input.whatsappChatId ?? null,
+      activationCode: input.activationCode,
+      status: input.status,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  private mustSub(id: string): RoleSubscription {
+    const sub = this.subscriptions.find((item) => item.id === id);
+    if (!sub) throw new Error(`missing sub ${id}`);
+    return sub;
+  }
+}
+
+describe('ops roles', () => {
+  test('parses Portuguese and English role aliases', () => {
+    expect(parseOpsRole('dono')).toBe('owner');
+    expect(parseOpsRole('veterinario')).toBe('vet');
+    expect(parseOpsRole('pet-adopter')).toBe('pet_adopter');
+  });
+
+  test('generates role-prefixed activation code', () => {
+    expect(generateActivationCode('owner')).toMatch(/^OWN-[A-Z0-9]{6}$/);
+  });
+
+  test('binds, changes, stops, and reads role inbox', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store);
+    const sub = await service.startRole('owner', { chatId: '5511@s.whatsapp.net', instanceId: 'inst', displayName: 'Thiago' });
+
+    expect(sub.status).toBe('active');
+    expect(sub.activationCode).toMatch(/^OWN-/);
+
+    const changed = await service.changeRole('clerk', { chatId: '5511@s.whatsapp.net' });
+    expect(changed.role).toBe('clerk');
+    expect(changed.activationCode).toMatch(/^CLK-/);
+
+    await service.runTick();
+    const inbox = await service.inbox({ chatId: '5511@s.whatsapp.net' }, true);
+    expect(inbox.every((message) => message.body.includes(changed.activationCode))).toBe(true);
+    expect(store.messages.filter((message) => message.status === 'read').length).toBe(inbox.length);
+
+    const stopped = await service.stopRole({ chatId: '5511@s.whatsapp.net' });
+    expect(stopped.status).toBe('stopped');
+  });
+});

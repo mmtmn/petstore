@@ -8,6 +8,10 @@
     "dev": "bun run src/http/server.ts",
     "mcp": "bun run src/mcp/server.ts",
     "petcare": "bun run src/cli.ts",
+    "ops:daemon": "bun run src/ops/daemon.ts",
+    "ops:dispatch": "bun run src/ops/dispatch.ts",
+    "ops:migrate": "bun run petcare -- ops-migrate",
+    "ops:tick": "bun run petcare -- ops-tick",
     "seed": "bun run src/scripts/seed.ts",
     "smoke:domain": "bun run src/scripts/domain-smoke.ts",
     "test": "bun test",
@@ -17,6 +21,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "hono": "^4.12.25",
+    "postgres": "^3.4.9",
     "zod": "^4.4.3"
   },
   "devDependencies": {

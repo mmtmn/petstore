@@ -1,14 +1,45 @@
 services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: petstore
+      POSTGRES_PASSWORD: petstore
+      POSTGRES_DB: petstore
+    ports:
+      - "5432:5432"
+    volumes:
+      - petstore-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U petstore -d petstore"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
   petcare-api:
     build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "8787:8787"
     environment:
       PETCARE_DB_PATH: /app/data/petcare.sqlite
+      PETCARE_POSTGRES_URL: postgres://petstore:petstore@postgres:5432/petstore
       PETCARE_API_HOST: 0.0.0.0
       PETCARE_API_PORT: 8787
     volumes:
       - petcare-data:/app/data
 
+  petstore-ops:
+    build: .
+    command: ["bun", "run", "ops:daemon"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PETCARE_POSTGRES_URL: postgres://petstore:petstore@postgres:5432/petstore
+      PETCARE_OPS_TICK_MS: 300000
+
 volumes:
   petcare-data:
+  petstore-postgres:

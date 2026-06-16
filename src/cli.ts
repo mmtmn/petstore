@@ -7,6 +7,8 @@ import {
   reserveProductsSchema,
   triageSchema,
 } from './domain/schemas';
+import { createOpsService } from './ops';
+import type { OpsService } from './ops/service';
 
 type Flags = Map<string, string[]>;
 
@@ -21,6 +23,16 @@ Usage:
   bun run petcare -- adoption-lead --pet-id pet-luna --guardian-name Ana --phone +5511999999999 --housing "apartment" --experience "had dogs before"
   bun run petcare -- reserve --customer-name Ana --phone +5511999999999 --item prod-cat-litter:2 --item prod-flea-combo:1
   bun run petcare -- notifications
+  bun run petcare -- ops-migrate
+  bun run petcare -- ops-tick
+  bun run petcare -- owner-report
+  bun run petcare -- role-code --role owner --display-name Thiago --phone +5511999999999
+  bun run petcare -- role-claim --code OWN-ABC123 [--chat-id wa-chat --instance-id omni-instance]
+  bun run petcare -- role-start --role vet [--display-name Ana]
+  bun run petcare -- role-change --role clerk
+  bun run petcare -- role-stop
+  bun run petcare -- role-status
+  bun run petcare -- role-inbox [--mark-read true]
 `);
   process.exit(1);
 }
@@ -60,6 +72,10 @@ function json(data: unknown): void {
   console.log(JSON.stringify(data, null, 2));
 }
 
+function boolFlag(flags: Flags, name: string): boolean {
+  return flag(flags, name) === 'true';
+}
+
 function parseItems(flags: Flags): Array<{ productId: string; quantity: number }> {
   return allFlags(flags, 'item').map((raw) => {
     const [productId, qtyRaw] = raw.split(':');
@@ -75,6 +91,21 @@ if (!command || command === '--help' || command === '-h') printHelp();
 
 const flags = parseFlags(rest);
 const services = createAppServices();
+let ops: OpsService | undefined;
+
+function opsService(): OpsService {
+  ops ??= createOpsService();
+  return ops;
+}
+
+function roleContext() {
+  return {
+    chatId: flag(flags, 'chat-id') ?? process.env.OMNI_CHAT ?? process.env.GENIE_OMNI_CHAT_ID,
+    instanceId: flag(flags, 'instance-id') ?? process.env.OMNI_INSTANCE,
+    displayName: flag(flags, 'display-name') ?? process.env.OMNI_SENDER_NAME ?? process.env.OMNI_SENDER,
+    phone: flag(flags, 'phone') ?? process.env.OMNI_SENDER,
+  };
+}
 
 try {
   switch (command) {
@@ -149,6 +180,72 @@ try {
       break;
     }
 
+    case 'ops-migrate': {
+      await opsService().migrate();
+      json({ ok: true });
+      break;
+    }
+
+    case 'ops-tick': {
+      await opsService().migrate();
+      json(await opsService().runTick());
+      break;
+    }
+
+    case 'owner-report': {
+      await opsService().migrate();
+      json({ report: await opsService().ownerReport() });
+      break;
+    }
+
+    case 'role-code': {
+      await opsService().migrate();
+      json({
+        subscription: await opsService().createCode(
+          flag(flags, 'role') ?? '',
+          flag(flags, 'display-name') ?? 'WhatsApp user',
+          flag(flags, 'phone'),
+        ),
+      });
+      break;
+    }
+
+    case 'role-claim': {
+      await opsService().migrate();
+      json({ subscription: await opsService().claimCode(flag(flags, 'code') ?? '', roleContext()) });
+      break;
+    }
+
+    case 'role-start': {
+      await opsService().migrate();
+      json({ subscription: await opsService().startRole(flag(flags, 'role') ?? '', roleContext()) });
+      break;
+    }
+
+    case 'role-change': {
+      await opsService().migrate();
+      json({ subscription: await opsService().changeRole(flag(flags, 'role') ?? '', roleContext()) });
+      break;
+    }
+
+    case 'role-stop': {
+      await opsService().migrate();
+      json({ subscription: await opsService().stopRole(roleContext()) });
+      break;
+    }
+
+    case 'role-status': {
+      await opsService().migrate();
+      json({ subscription: await opsService().roleStatus(roleContext()) });
+      break;
+    }
+
+    case 'role-inbox': {
+      await opsService().migrate();
+      json({ items: await opsService().inbox(roleContext(), boolFlag(flags, 'mark-read')) });
+      break;
+    }
+
     default:
       printHelp();
   }
@@ -157,4 +254,5 @@ try {
   process.exitCode = 1;
 } finally {
   services.handle.close();
+  await ops?.close().catch(() => {});
 }
