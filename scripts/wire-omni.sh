@@ -31,3 +31,6 @@ echo "  genie serve start"
 echo
 echo "For WhatsApp QR pairing:"
 echo "  omni instances qr $INSTANCE_ID --no-watch"
+echo
+echo "If QR scans but does not connect, use a pairing code:"
+echo "  omni instances pair $INSTANCE_ID --phone +5511999999999"

@@ -207,7 +207,14 @@ omni instances connect <instance-id> --force-new-qr
 omni instances qr <instance-id> --no-watch
 ```
 
-Scan immediately; Baileys QR codes expire quickly.
+Scan immediately; Baileys QR codes expire quickly. If WhatsApp reads the QR but Omni never reaches `connected`, use the pairing-code flow instead:
+
+```bash
+omni instances pair <instance-id> --phone +5511999999999
+omni instances status <instance-id>
+```
+
+Enter the pairing code in WhatsApp from the account that will own the bot number.
 
 Register this repo's Genie agent:
 
