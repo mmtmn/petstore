@@ -79,4 +79,11 @@ describe('PetcareService', () => {
     const after = service.searchInventory({ query: 'feno', species: 'rabbit' })[0];
     expect(after?.stockQty).toBe(6);
   });
+
+  test('lists inventory snapshot by lowest stock first', () => {
+    const service = services();
+    const snapshot = service.listInventorySnapshot(2);
+
+    expect(snapshot.map((item) => item.id)).toEqual(['prod-rabbit-hay', 'prod-flea-combo']);
+  });
 });

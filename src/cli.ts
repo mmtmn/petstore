@@ -28,6 +28,8 @@ Usage:
   bun run petcare -- ops-events [--limit 20]
   bun run petcare -- ops-messages [--limit 20]
   bun run petcare -- ops-subscriptions
+  bun run petcare -- ops-snapshot [--limit 12]
+  bun run petcare -- ops-demo-roles [--instance-id local-watch]
   bun run petcare -- owner-report
   bun run petcare -- ops-adjustment --amount-cents 9500000 --summary "Aporte inicial do owner"
   bun run petcare -- role-code --role owner --display-name Thiago --phone +5511999999999
@@ -212,6 +214,21 @@ try {
     case 'ops-subscriptions': {
       await opsService().migrate();
       json({ items: await opsService().subscriptions() });
+      break;
+    }
+
+    case 'ops-snapshot': {
+      await opsService().migrate();
+      json({
+        snapshot: await opsService().snapshot(intFlag(flags, 'limit') ?? 12),
+        inventory: services.service.listInventorySnapshot(intFlag(flags, 'inventory-limit') ?? 8),
+      });
+      break;
+    }
+
+    case 'ops-demo-roles': {
+      await opsService().migrate();
+      json({ subscriptions: await opsService().ensureDemoRoles(flag(flags, 'instance-id') ?? 'local-watch') });
       break;
     }
 

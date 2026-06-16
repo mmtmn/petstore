@@ -70,3 +70,11 @@ export interface OpsTickResult {
   events: OpsEvent[];
   messages: OpsRoleMessage[];
 }
+
+export interface OpsSnapshot {
+  report: OwnerReport;
+  events: OpsEvent[];
+  messages: OpsRoleMessage[];
+  subscriptions: RoleSubscription[];
+  generatedAt: string;
+}

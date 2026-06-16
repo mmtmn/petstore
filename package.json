@@ -10,6 +10,7 @@
     "petcare": "bun run src/cli.ts",
     "ops:daemon": "bun run src/ops/daemon.ts",
     "ops:dispatch": "bun run src/ops/dispatch.ts",
+    "ops:watch": "bun run src/ops/watch.ts",
     "ops:migrate": "bun run petcare -- ops-migrate",
     "ops:tick": "bun run petcare -- ops-tick",
     "ops:events": "bun run petcare -- ops-events",

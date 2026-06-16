@@ -265,4 +265,42 @@ describe('ops roles', () => {
     expect(inbox.reply).not.toContain('Pendencia 7');
     expect(store.messages.every((message) => message.status === 'read')).toBe(true);
   });
+
+  test('runs balanced ticks across operational groups and roles', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store);
+
+    for (const role of ['owner', 'vet', 'clerk', 'delivery', 'pet_owner', 'pet_adopter'] as const) {
+      await service.startRole(role, { chatId: `${role}@chat`, instanceId: 'inst', displayName: role });
+    }
+
+    const tick = await service.runTick();
+    const groups = new Set(tick.events.map((event) => event.metadata.group));
+    const messageRoles = new Set(tick.messages.map((message) => message.role));
+    const snapshot = await service.snapshot(6);
+
+    expect(tick.events).toHaveLength(4);
+    expect(groups).toEqual(new Set(['retail_inventory', 'clinic', 'adoption', 'delivery_ops']));
+    expect(messageRoles).toEqual(new Set(['owner', 'vet', 'clerk', 'delivery', 'pet_owner', 'pet_adopter']));
+    expect(snapshot.events.length).toBeGreaterThan(0);
+    expect(snapshot.subscriptions).toHaveLength(6);
+  });
+
+  test('creates local demo subscriptions for watching all roles', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store);
+
+    const subscriptions = await service.ensureDemoRoles('demo-watch');
+
+    expect(subscriptions).toHaveLength(6);
+    expect(subscriptions.every((subscription) => subscription.status === 'active')).toBe(true);
+    expect(subscriptions.map((subscription) => subscription.whatsappChatId)).toEqual([
+      'demo-watch:owner',
+      'demo-watch:vet',
+      'demo-watch:clerk',
+      'demo-watch:delivery',
+      'demo-watch:pet_owner',
+      'demo-watch:pet_adopter',
+    ]);
+  });
 });

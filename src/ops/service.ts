@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { formatCents } from '../config';
 import { parseOpsRole, roleLabel, rolePrefix } from './roles';
-import { type OpsEvent, type OpsRole, type OpsRoleMessage, type OpsTickResult, type OwnerReport, type RoleContext, type RoleSubscription } from './types';
+import { type OpsEvent, type OpsRole, type OpsRoleMessage, type OpsSnapshot, type OpsTickResult, type OwnerReport, type RoleContext, type RoleSubscription } from './types';
 
 export interface OpsStore {
   migrate(): Promise<void>;
@@ -45,123 +45,368 @@ export interface OpsStore {
   close(): Promise<void>;
 }
 
-const SCENARIOS: Array<{
-  kind: string;
+interface OpsScenarioMessage {
   role: OpsRole;
-  severity: OpsEvent['severity'];
-  amountCents: number;
   title: string;
   body: string;
+}
+
+interface OpsScenario {
+  kind: string;
+  group: 'retail_inventory' | 'clinic' | 'adoption' | 'delivery_ops';
+  actorRole: OpsRole;
+  severity: OpsEvent['severity'];
+  amountCents: number;
   summary: string;
-}> = [
-  {
-    kind: 'owner_report',
-    role: 'owner',
-    severity: 'info',
-    amountCents: 0,
-    title: 'Resumo automatico da loja',
-    body: 'Relatorio operacional pronto: vendas, despesas, caixa, atrasos e negociacoes de entrega foram consolidados.',
-    summary: 'Owner recebeu relatorio operacional automatico.',
-  },
-  {
-    kind: 'sale',
-    role: 'clerk',
-    severity: 'info',
-    amountCents: 26990,
-    title: 'Caixa registrou venda',
-    body: 'Venda de racao sensivel 10kg registrada no caixa. Atualize o estoque e confirme reposicao se necessario.',
-    summary: 'Venda registrada no caixa.',
-  },
-  {
-    kind: 'inventory_update',
-    role: 'clerk',
-    severity: 'warning',
-    amountCents: 0,
-    title: 'Estoque baixo',
-    body: 'Areia biodegradavel esta abaixo do ponto de reposicao. Atualize o inventario e avise o owner se o fornecedor atrasar.',
-    summary: 'Estoque baixo de item de pet shop.',
-  },
-  {
-    kind: 'vet_care',
-    role: 'vet',
-    severity: 'warning',
-    amountCents: 18500,
-    title: 'Pet em cuidado veterinario',
-    body: 'Cachorro com vomito recorrente precisa de avaliacao, medicacao e retorno com o tutor. Receita prevista ja considera custo de insumos.',
-    summary: 'Atendimento veterinario prioritario gerou receita liquida.',
-  },
-  {
-    kind: 'vet_surgery',
-    role: 'vet',
-    severity: 'critical',
-    amountCents: 38000,
-    title: 'Cirurgia agendada',
-    body: 'Gato resgatado precisa de procedimento. Confirme sala, materiais, jejum, margem de seguranca e reuniao com o cliente responsavel.',
-    summary: 'Cirurgia veterinaria agendada com receita liquida prevista.',
-  },
-  {
-    kind: 'staff_late',
-    role: 'owner',
-    severity: 'warning',
-    amountCents: 0,
-    title: 'Atraso de funcionario',
-    body: 'Um funcionario registrou atraso. Se reincidir, avalie advertencia, ajuste de escala ou desligamento.',
-    summary: 'Atraso de funcionario registrado.',
-  },
-  {
-    kind: 'delivery_negotiation',
-    role: 'delivery',
-    severity: 'info',
-    amountCents: -6000,
-    title: 'Entrega negociada',
-    body: 'Fornecedor negociou preco de entrega de medicamentos e itens de loja. Confirme horario de chegada e condicao dos itens.',
-    summary: 'Entrega e preco negociados com owner.',
-  },
-  {
-    kind: 'delivery_late',
-    role: 'owner',
-    severity: 'warning',
-    amountCents: 0,
-    title: 'Entrega atrasada',
-    body: 'Entrega de medicamentos atrasou. Acione o fornecedor e registre impacto no estoque e nos atendimentos.',
-    summary: 'Entrega atrasada registrada.',
-  },
-  {
-    kind: 'pet_owner_sick_pet',
-    role: 'pet_owner',
-    severity: 'warning',
-    amountCents: 15000,
-    title: 'Pet precisa de consulta',
-    body: 'Seu pet apresentou sintomas. Agende consulta com o veterinario e reserve orcamento para atendimento.',
-    summary: 'Tutor precisa agendar consulta que gera receita clinica.',
-  },
-  {
-    kind: 'pet_owner_needs_items',
-    role: 'pet_owner',
-    severity: 'info',
-    amountCents: 8990,
-    title: 'Itens acabando',
-    body: 'Racao, areia ou brinquedos estao acabando. Fale com o atendente para comprar antes de faltar.',
-    summary: 'Tutor precisa comprar itens de loja.',
-  },
-  {
-    kind: 'adopter_screening',
-    role: 'pet_adopter',
-    severity: 'info',
-    amountCents: 0,
-    title: 'Triagem de adocao',
-    body: 'Para seguir com adocao, confirme quantidade de pets em casa, cuidados anteriores e avaliacao do veterinario.',
-    summary: 'Adotante recebeu triagem de adocao.',
-  },
-  {
-    kind: 'adopter_rejected',
-    role: 'pet_adopter',
-    severity: 'warning',
-    amountCents: 0,
-    title: 'Adocao precisa de revisao',
-    body: 'A triagem detectou muitos pets ou cuidado anterior insuficiente. Regularize antes de nova tentativa.',
-    summary: 'Adocao precisa de revisao.',
-  },
+  metadata: Record<string, string | number>;
+  messages: OpsScenarioMessage[];
+}
+
+const SCENARIO_GROUPS: OpsScenario[][] = [
+  [
+    {
+      kind: 'retail_sale',
+      group: 'retail_inventory',
+      actorRole: 'clerk',
+      severity: 'info',
+      amountCents: 26990,
+      summary: 'Venda de racao sensivel registrada e estoque impactado.',
+      metadata: { product: 'Racao caes adultos sensiveis 10kg', stockDelta: -1 },
+      messages: [
+        {
+          role: 'pet_owner',
+          title: 'Compra de item essencial',
+          body: 'Seu estoque domestico de racao esta baixo. O caixa separou racao sensivel 10kg e confirmou retirada.',
+        },
+        {
+          role: 'clerk',
+          title: 'Caixa registrou venda',
+          body: 'Venda de racao sensivel 10kg registrada. Baixe 1 unidade do estoque e confira se precisa reposicao.',
+        },
+        {
+          role: 'owner',
+          title: 'Receita de loja',
+          body: 'Venda de racao sensivel entrou no caixa. Acompanhe margem e reposicao de estoque.',
+        },
+      ],
+    },
+    {
+      kind: 'inventory_reorder',
+      group: 'retail_inventory',
+      actorRole: 'clerk',
+      severity: 'warning',
+      amountCents: -18000,
+      summary: 'Reposicao de areia biodegradavel solicitada ao transporte.',
+      metadata: { product: 'Areia sanitaria biodegradavel 4kg', stockDelta: 12 },
+      messages: [
+        {
+          role: 'clerk',
+          title: 'Estoque baixo',
+          body: 'Areia biodegradavel esta abaixo do ponto de reposicao. Abra reposicao e confira prateleira.',
+        },
+        {
+          role: 'delivery',
+          title: 'Coleta de fornecedor',
+          body: 'Buscar 12 unidades de areia biodegradavel no fornecedor e confirmar ETA com a loja.',
+        },
+        {
+          role: 'owner',
+          title: 'Compra de estoque',
+          body: 'Reposicao de areia autorizada. Custo previsto registrado no fluxo de caixa.',
+        },
+        {
+          role: 'pet_owner',
+          title: 'Reposicao em andamento',
+          body: 'Areia biodegradavel esta em reposicao. Se precisar hoje, fale com o caixa para reservar.',
+        },
+      ],
+    },
+    {
+      kind: 'inventory_shrinkage',
+      group: 'retail_inventory',
+      actorRole: 'clerk',
+      severity: 'warning',
+      amountCents: -7000,
+      summary: 'Divergencia pequena de estoque encontrada no fechamento.',
+      metadata: { product: 'Combo antipulgas caes e gatos ate 10kg', stockDelta: -1 },
+      messages: [
+        {
+          role: 'clerk',
+          title: 'Divergencia de inventario',
+          body: 'Fechamento encontrou 1 combo antipulgas divergente. Revise venda, reserva ou perda operacional.',
+        },
+        {
+          role: 'owner',
+          title: 'Perda de estoque',
+          body: 'Divergencia de inventario registrada como perda pequena. Avalie processo de caixa e prateleira.',
+        },
+        {
+          role: 'delivery',
+          title: 'Conferencia de recebimento',
+          body: 'Na proxima entrega, confira caixas de antipulgas com o clerk antes de assinar recebimento.',
+        },
+        {
+          role: 'pet_owner',
+          title: 'Item com estoque limitado',
+          body: 'Combo antipulgas esta com estoque em conferencia. Confirme disponibilidade antes de sair de casa.',
+        },
+      ],
+    },
+  ],
+  [
+    {
+      kind: 'vet_consult',
+      group: 'clinic',
+      actorRole: 'vet',
+      severity: 'warning',
+      amountCents: 18500,
+      summary: 'Consulta veterinaria prioritaria gerou receita liquida.',
+      metadata: { patient: 'Cachorro com vomito recorrente', margin: 0.42 },
+      messages: [
+        {
+          role: 'pet_owner',
+          title: 'Consulta veterinaria',
+          body: 'Seu pet apresentou sintomas. Agende avaliacao, leve historico e nao medique sem orientacao.',
+        },
+        {
+          role: 'vet',
+          title: 'Caso clinico prioritario',
+          body: 'Cachorro com vomito recorrente precisa de avaliacao, medicacao e retorno com o tutor.',
+        },
+        {
+          role: 'owner',
+          title: 'Receita clinica',
+          body: 'Consulta prioritaria entrou como receita liquida depois de insumos. Monitore agenda do vet.',
+        },
+      ],
+    },
+    {
+      kind: 'vet_surgery',
+      group: 'clinic',
+      actorRole: 'vet',
+      severity: 'critical',
+      amountCents: 38000,
+      summary: 'Cirurgia veterinaria agendada com receita liquida prevista.',
+      metadata: { patient: 'Gato resgatado', margin: 0.35 },
+      messages: [
+        {
+          role: 'vet',
+          title: 'Cirurgia agendada',
+          body: 'Gato resgatado precisa de procedimento. Confirme sala, materiais, jejum e reuniao com cliente.',
+        },
+        {
+          role: 'delivery',
+          title: 'Entrega de medicacao',
+          body: 'Levar medicacao e materiais cirurgicos antes do horario do procedimento.',
+        },
+        {
+          role: 'owner',
+          title: 'Procedimento critico',
+          body: 'Cirurgia entrou na agenda com margem positiva, mas depende de material e pontualidade.',
+        },
+        {
+          role: 'pet_owner',
+          title: 'Acompanhamento cirurgico',
+          body: 'Cliente responsavel deve confirmar jejum, autorizacao e horario de retorno com a clinica.',
+        },
+      ],
+    },
+    {
+      kind: 'medication_sale',
+      group: 'clinic',
+      actorRole: 'vet',
+      severity: 'info',
+      amountCents: 12990,
+      summary: 'Medicacao prescrita e vendida apos retorno veterinario.',
+      metadata: { product: 'Medicacao pos-consulta', stockDelta: -1 },
+      messages: [
+        {
+          role: 'vet',
+          title: 'Medicacao prescrita',
+          body: 'Retorno concluido. Medicacao foi prescrita e orientacoes foram entregues ao tutor.',
+        },
+        {
+          role: 'clerk',
+          title: 'Venda de medicacao',
+          body: 'Finalize a venda da medicacao prescrita e baixe 1 unidade do estoque clinico.',
+        },
+        {
+          role: 'pet_owner',
+          title: 'Retorno do pet',
+          body: 'Pegue a medicacao no caixa e siga a posologia combinada com o veterinario.',
+        },
+      ],
+    },
+  ],
+  [
+    {
+      kind: 'adopter_screening',
+      group: 'adoption',
+      actorRole: 'pet_adopter',
+      severity: 'info',
+      amountCents: 0,
+      summary: 'Adotante entrou em triagem de cuidado e quantidade de pets.',
+      metadata: { pet: 'Luna', petCount: 1 },
+      messages: [
+        {
+          role: 'pet_adopter',
+          title: 'Triagem de adocao',
+          body: 'Confirme quantidade de pets em casa, rotina de cuidados e disponibilidade para avaliacao veterinaria.',
+        },
+        {
+          role: 'vet',
+          title: 'Avaliacao de adotante',
+          body: 'Verifique se o perfil do adotante e compativel com o historico clinico do pet.',
+        },
+        {
+          role: 'owner',
+          title: 'Funil de adocao',
+          body: 'Novo adotante em triagem. Acompanhe taxa de aprovacao e capacidade da equipe.',
+        },
+      ],
+    },
+    {
+      kind: 'adoption_approved',
+      group: 'adoption',
+      actorRole: 'pet_adopter',
+      severity: 'info',
+      amountCents: 9000,
+      summary: 'Adocao aprovada com taxa operacional para cobrir vacinas e triagem.',
+      metadata: { pet: 'Mingau', fee: 9000 },
+      messages: [
+        {
+          role: 'pet_adopter',
+          title: 'Adocao aprovada',
+          body: 'Perfil aprovado. Combine retirada, taxa operacional e orientacoes iniciais com a equipe.',
+        },
+        {
+          role: 'vet',
+          title: 'Liberacao veterinaria',
+          body: 'Finalize checklist de vacina, vermifugo e orientacoes para o adotante aprovado.',
+        },
+        {
+          role: 'clerk',
+          title: 'Kit de saida',
+          body: 'Monte kit inicial de racao, areia ou brinquedo conforme especie do pet adotado.',
+        },
+      ],
+    },
+    {
+      kind: 'adopter_rejected',
+      group: 'adoption',
+      actorRole: 'pet_adopter',
+      severity: 'warning',
+      amountCents: 0,
+      summary: 'Adocao pausada por excesso de pets ou cuidado anterior insuficiente.',
+      metadata: { pet: 'Bento', petCount: 5 },
+      messages: [
+        {
+          role: 'pet_adopter',
+          title: 'Adocao precisa de revisao',
+          body: 'A triagem detectou muitos pets ou cuidado anterior insuficiente. Regularize antes de nova tentativa.',
+        },
+        {
+          role: 'vet',
+          title: 'Risco de bem-estar',
+          body: 'Registre criterio tecnico para pausar a adocao e recomende proximo passo ao candidato.',
+        },
+        {
+          role: 'owner',
+          title: 'Adocao pausada',
+          body: 'Caso de adocao foi pausado. Mantenha decisao documentada para proteger o pet e a loja.',
+        },
+      ],
+    },
+  ],
+  [
+    {
+      kind: 'delivery_negotiation',
+      group: 'delivery_ops',
+      actorRole: 'delivery',
+      severity: 'info',
+      amountCents: -6000,
+      summary: 'Preco de entrega negociado com owner para manter margem.',
+      metadata: { etaMinutes: 45, route: 'fornecedor-loja' },
+      messages: [
+        {
+          role: 'delivery',
+          title: 'Entrega negociada',
+          body: 'Preco de rota aprovado. Confirme ETA e condicao dos itens antes de sair do fornecedor.',
+        },
+        {
+          role: 'owner',
+          title: 'Custo de transporte',
+          body: 'Entrega negociada com custo controlado. Compare com margem dos itens recebidos.',
+        },
+        {
+          role: 'clerk',
+          title: 'Chegada de mercadoria',
+          body: 'Prepare recebimento e conferencia quando o delivery avisar chegada.',
+        },
+      ],
+    },
+    {
+      kind: 'delivery_late',
+      group: 'delivery_ops',
+      actorRole: 'delivery',
+      severity: 'warning',
+      amountCents: -2000,
+      summary: 'Entrega atrasada gerou custo operacional pequeno.',
+      metadata: { etaMinutes: 90, route: 'medicamentos-clinica' },
+      messages: [
+        {
+          role: 'delivery',
+          title: 'Entrega atrasada',
+          body: 'Medicamentos atrasaram. Informe novo ETA e priorize itens clinicos primeiro.',
+        },
+        {
+          role: 'owner',
+          title: 'Atraso logistico',
+          body: 'Entrega atrasada afetou estoque clinico. Avalie advertencia se houver reincidencia.',
+        },
+        {
+          role: 'vet',
+          title: 'Material atrasado',
+          body: 'Medicamentos chegam com atraso. Ajuste agenda ou protocolo sem comprometer seguranca.',
+        },
+      ],
+    },
+    {
+      kind: 'staff_schedule_risk',
+      group: 'delivery_ops',
+      actorRole: 'owner',
+      severity: 'warning',
+      amountCents: -4000,
+      summary: 'Risco de escala exigiu ajuste de turno e custo extra.',
+      metadata: { shift: 'tarde', extraHours: 2 },
+      messages: [
+        {
+          role: 'owner',
+          title: 'Risco de escala',
+          body: 'Atraso de funcionario exige cobertura de turno. Decida advertencia, troca de escala ou contratacao.',
+        },
+        {
+          role: 'clerk',
+          title: 'Cobertura de caixa',
+          body: 'Turno do caixa precisa de cobertura por 2 horas. Priorize atendimento e fechamento.',
+        },
+        {
+          role: 'delivery',
+          title: 'Ajuste de chegada',
+          body: 'Combine chegada da entrega com o novo responsavel pelo recebimento no caixa.',
+        },
+      ],
+    },
+  ],
+];
+
+const DEMO_ROLES: Array<{ role: OpsRole; displayName: string }> = [
+  { role: 'owner', displayName: 'Owner Demo' },
+  { role: 'vet', displayName: 'Vet Demo' },
+  { role: 'clerk', displayName: 'Clerk Demo' },
+  { role: 'delivery', displayName: 'Delivery Demo' },
+  { role: 'pet_owner', displayName: 'Tutor Demo' },
+  { role: 'pet_adopter', displayName: 'Adotante Demo' },
 ];
 
 function pick<T>(items: T[]): T {
@@ -406,6 +651,37 @@ export class OpsService {
     return this.store.listSubscriptions();
   }
 
+  async ensureDemoRoles(instanceId = 'local-watch'): Promise<RoleSubscription[]> {
+    const subscriptions: RoleSubscription[] = [];
+    for (const item of DEMO_ROLES) {
+      subscriptions.push(
+        await this.startRole(item.role, {
+          chatId: `${instanceId}:${item.role}`,
+          instanceId,
+          displayName: item.displayName,
+        }),
+      );
+    }
+    return subscriptions;
+  }
+
+  async snapshot(limit = 12): Promise<OpsSnapshot> {
+    const safeLimit = Math.max(1, Math.min(limit, 50));
+    const [report, events, messages, subscriptions] = await Promise.all([
+      this.ownerReport(),
+      this.recentEvents(safeLimit),
+      this.recentMessages(safeLimit),
+      this.subscriptions(),
+    ]);
+    return {
+      report,
+      events,
+      messages,
+      subscriptions,
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
   async handleInboundMessage(message: string, context: RoleContext = contextFromEnv()): Promise<OpsMessageReply> {
     const normalized = normalizeText(message);
     const code = findActivationCode(message);
@@ -517,33 +793,40 @@ export class OpsService {
 
   async runTick(): Promise<OpsTickResult> {
     const tickId = randomUUID();
-    const selected = [pick(SCENARIOS), pick(SCENARIOS), pick(SCENARIOS)];
+    const selected = SCENARIO_GROUPS.map((group) => pick(group));
     const events: OpsEvent[] = [];
     const messages: OpsRoleMessage[] = [];
 
     for (const scenario of selected) {
       const event = await this.store.createEvent({
         kind: scenario.kind,
-        actorRole: scenario.role,
-        actorName: roleLabel(scenario.role),
+        actorRole: scenario.actorRole,
+        actorName: roleLabel(scenario.actorRole),
         severity: scenario.severity,
         amountCents: scenario.amountCents,
         summary: scenario.summary,
-        metadata: { tickId, amount: formatCents(Math.abs(scenario.amountCents)) },
+        metadata: {
+          tickId,
+          group: scenario.group,
+          amount: formatCents(Math.abs(scenario.amountCents)),
+          ...scenario.metadata,
+        },
       });
       events.push(event);
 
-      const subscriptions = await this.store.listActiveSubscriptions(scenario.role);
-      for (const subscription of subscriptions) {
-        messages.push(
-          await this.store.createRoleMessage({
-            subscription,
-            routingCode: subscription.activationCode,
-            title: scenario.title,
-            body: `[${subscription.activationCode}] ${scenario.body}`,
-            eventId: event.id,
-          }),
-        );
+      for (const scenarioMessage of scenario.messages) {
+        const subscriptions = await this.store.listActiveSubscriptions(scenarioMessage.role);
+        for (const subscription of subscriptions) {
+          messages.push(
+            await this.store.createRoleMessage({
+              subscription,
+              routingCode: subscription.activationCode,
+              title: scenarioMessage.title,
+              body: `[${subscription.activationCode}] ${scenarioMessage.body}`,
+              eventId: event.id,
+            }),
+          );
+        }
       }
     }
 

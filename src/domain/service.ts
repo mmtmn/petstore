@@ -163,4 +163,14 @@ export class PetcareService {
   listOpenNotifications(): StaffNotification[] {
     return this.repo.listOpenNotifications();
   }
+
+  listInventorySnapshot(limit = 8): Product[] {
+    return this.repo
+      .listProducts()
+      .sort((a, b) => {
+        if (a.stockQty !== b.stockQty) return a.stockQty - b.stockQty;
+        return a.name.localeCompare(b.name);
+      })
+      .slice(0, Math.max(1, Math.min(limit, 20)));
+  }
 }

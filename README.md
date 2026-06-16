@@ -134,10 +134,30 @@ bun run petcare -- role-inbox --chat-id 5511999999999@s.whatsapp.net --mark-read
 bun run petcare -- owner-report
 ```
 
+Seed local demo role subscribers when you want to watch every role without connecting six WhatsApp accounts:
+
+```bash
+bun run petcare -- ops-demo-roles
+bun run ops:tick
+```
+
 Run continuous automatic simulation:
 
 ```bash
 PETCARE_OPS_TICK_MS=300000 bun run ops:daemon
+```
+
+Watch the simulation from another terminal:
+
+```bash
+bun run ops:watch
+```
+
+For scripts or a single terminal snapshot:
+
+```bash
+bun run ops:watch -- --once --limit 12
+bun run petcare -- ops-snapshot --limit 12
 ```
 
 Watch it from another terminal without connecting WhatsApp:
@@ -173,6 +193,8 @@ The simulator persists to Postgres:
 - `ops_role_subscriptions`: active WhatsApp role bindings and activation codes.
 - `ops_events`: sales, expenses, late staff, delivery negotiation, vet work, adoption checks.
 - `ops_role_messages`: role-targeted messages routed by activation code and WhatsApp chat id.
+
+The balanced simulator emits one event from each lane per tick: retail/inventory, clinic, adoption, and delivery/operations. Each event can route different messages to multiple roles, so the watch view shows how owner, vet, clerk, delivery, pet owners, pet adopters, and inventory pressure interact.
 
 Role behavior covered:
 
