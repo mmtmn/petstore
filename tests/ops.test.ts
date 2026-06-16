@@ -116,6 +116,18 @@ class MemoryOpsStore implements OpsStore {
     for (const message of this.messages) if (ids.includes(message.id)) message.status = 'sent';
   }
 
+  async listRecentEvents(limit: number): Promise<OpsEvent[]> {
+    return this.events.slice(-limit).reverse();
+  }
+
+  async listRecentMessages(limit: number): Promise<OpsRoleMessage[]> {
+    return this.messages.slice(-limit).reverse();
+  }
+
+  async listSubscriptions(): Promise<RoleSubscription[]> {
+    return [...this.subscriptions].reverse();
+  }
+
   async ownerReport(): Promise<OwnerReport> {
     return {
       revenueCents: this.events.filter((event) => event.amountCents > 0).reduce((sum, event) => sum + event.amountCents, 0),
@@ -182,6 +194,8 @@ describe('ops roles', () => {
     expect(changed.activationCode).toMatch(/^CLK-/);
 
     await service.runTick();
+    expect((await service.recentEvents()).length).toBeGreaterThan(0);
+    expect((await service.subscriptions()).length).toBe(1);
     const inbox = await service.inbox({ chatId: '5511@s.whatsapp.net' }, true);
     expect(inbox.every((message) => message.body.includes(changed.activationCode))).toBe(true);
     expect(store.messages.filter((message) => message.status === 'read').length).toBe(inbox.length);

@@ -38,6 +38,9 @@ export interface OpsStore {
   listMessagesForChat(chatId: string, status?: 'pending' | 'sent' | 'read'): Promise<OpsRoleMessage[]>;
   markMessagesRead(ids: string[]): Promise<void>;
   markMessagesSent(ids: string[]): Promise<void>;
+  listRecentEvents(limit: number): Promise<OpsEvent[]>;
+  listRecentMessages(limit: number): Promise<OpsRoleMessage[]>;
+  listSubscriptions(): Promise<RoleSubscription[]>;
   ownerReport(): Promise<OwnerReport>;
   close(): Promise<void>;
 }
@@ -280,6 +283,18 @@ export class OpsService {
 
   async ownerReport(): Promise<OwnerReport> {
     return this.store.ownerReport();
+  }
+
+  async recentEvents(limit = 20): Promise<OpsEvent[]> {
+    return this.store.listRecentEvents(Math.max(1, Math.min(limit, 100)));
+  }
+
+  async recentMessages(limit = 20): Promise<OpsRoleMessage[]> {
+    return this.store.listRecentMessages(Math.max(1, Math.min(limit, 100)));
+  }
+
+  async subscriptions(): Promise<RoleSubscription[]> {
+    return this.store.listSubscriptions();
   }
 
   async runTick(): Promise<OpsTickResult> {

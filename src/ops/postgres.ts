@@ -288,6 +288,32 @@ export class PostgresOpsStore implements OpsStore {
     await this.sql`UPDATE ops_role_messages SET status = 'sent', sent_at = now() WHERE id IN ${this.sql(ids)}`;
   }
 
+  async listRecentEvents(limit: number): Promise<OpsEvent[]> {
+    const rows = await this.sql`
+      SELECT * FROM ops_events
+      ORDER BY created_at DESC
+      LIMIT ${limit}
+    `;
+    return rows.map((row) => toOpsEvent(row as Record<string, unknown>));
+  }
+
+  async listRecentMessages(limit: number): Promise<OpsRoleMessage[]> {
+    const rows = await this.sql`
+      SELECT * FROM ops_role_messages
+      ORDER BY created_at DESC
+      LIMIT ${limit}
+    `;
+    return rows.map((row) => toOpsRoleMessage(row as Record<string, unknown>));
+  }
+
+  async listSubscriptions(): Promise<RoleSubscription[]> {
+    const rows = await this.sql`
+      SELECT * FROM ops_role_subscriptions
+      ORDER BY updated_at DESC
+    `;
+    return rows.map((row) => toRoleSubscription(row as Record<string, unknown>));
+  }
+
   async ownerReport(): Promise<OwnerReport> {
     const [row] = await this.sql`
       SELECT

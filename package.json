@@ -12,6 +12,8 @@
     "ops:dispatch": "bun run src/ops/dispatch.ts",
     "ops:migrate": "bun run petcare -- ops-migrate",
     "ops:tick": "bun run petcare -- ops-tick",
+    "ops:events": "bun run petcare -- ops-events",
+    "ops:messages": "bun run petcare -- ops-messages",
     "seed": "bun run src/scripts/seed.ts",
     "smoke:domain": "bun run src/scripts/domain-smoke.ts",
     "test": "bun test",

@@ -25,6 +25,9 @@ Usage:
   bun run petcare -- notifications
   bun run petcare -- ops-migrate
   bun run petcare -- ops-tick
+  bun run petcare -- ops-events [--limit 20]
+  bun run petcare -- ops-messages [--limit 20]
+  bun run petcare -- ops-subscriptions
   bun run petcare -- owner-report
   bun run petcare -- role-code --role owner --display-name Thiago --phone +5511999999999
   bun run petcare -- role-claim --code OWN-ABC123 [--chat-id wa-chat --instance-id omni-instance]
@@ -189,6 +192,24 @@ try {
     case 'ops-tick': {
       await opsService().migrate();
       json(await opsService().runTick());
+      break;
+    }
+
+    case 'ops-events': {
+      await opsService().migrate();
+      json({ items: await opsService().recentEvents(intFlag(flags, 'limit') ?? 20) });
+      break;
+    }
+
+    case 'ops-messages': {
+      await opsService().migrate();
+      json({ items: await opsService().recentMessages(intFlag(flags, 'limit') ?? 20) });
+      break;
+    }
+
+    case 'ops-subscriptions': {
+      await opsService().migrate();
+      json({ items: await opsService().subscriptions() });
       break;
     }
 

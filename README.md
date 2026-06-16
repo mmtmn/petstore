@@ -132,6 +132,27 @@ Run continuous automatic simulation:
 PETCARE_OPS_TICK_MS=300000 bun run ops:daemon
 ```
 
+Watch it from another terminal without connecting WhatsApp:
+
+```bash
+bun run petcare -- ops-events --limit 10
+bun run petcare -- ops-messages --limit 10
+bun run petcare -- ops-subscriptions
+bun run petcare -- owner-report
+```
+
+You can start with no subscribers at all. The simulator still writes `ops_events` to Postgres. When you want to join later from the terminal, create or bind a role:
+
+```bash
+bun run petcare -- role-start --role owner --display-name Thiago
+```
+
+That returns a paused subscription with an activation code. After WhatsApp is paired, claim the code from WhatsApp or bind it explicitly from the terminal:
+
+```bash
+bun run petcare -- role-claim --code OWN-ABC123 --chat-id 5511999999999@s.whatsapp.net --instance-id <instance-id>
+```
+
 The simulator persists to Postgres:
 
 - `ops_role_subscriptions`: active WhatsApp role bindings and activation codes.
