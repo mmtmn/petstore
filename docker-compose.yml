@@ -1,0 +1,14 @@
+services:
+  petcare-api:
+    build: .
+    ports:
+      - "8787:8787"
+    environment:
+      PETCARE_DB_PATH: /app/data/petcare.sqlite
+      PETCARE_API_HOST: 0.0.0.0
+      PETCARE_API_PORT: 8787
+    volumes:
+      - petcare-data:/app/data
+
+volumes:
+  petcare-data:

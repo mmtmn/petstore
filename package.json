@@ -1,0 +1,27 @@
+{
+  "name": "petstore",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "WhatsApp PetCare Concierge agent using Omni, Genie, Codex/Claude, and a real SQLite-backed MCP/API tool layer.",
+  "scripts": {
+    "dev": "bun run src/http/server.ts",
+    "mcp": "bun run src/mcp/server.ts",
+    "petcare": "bun run src/cli.ts",
+    "seed": "bun run src/scripts/seed.ts",
+    "smoke:domain": "bun run src/scripts/domain-smoke.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "validate": "bun run typecheck && bun test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "hono": "^4.12.25",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.14",
+    "@types/node": "^25.9.3",
+    "typescript": "^6.0.3"
+  }
+}
