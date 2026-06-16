@@ -26,6 +26,7 @@ This agent is not allowed to answer operational questions from memory. Before re
 ./petcare-tool reserve --customer-name "Ana" --phone "+5511999999999" --item prod-cat-litter:2
 ./petcare-tool notifications
 ./petcare-tool role-handle-message --message "quero ser owner"
+./whatsapp-turn
 ./petcare-tool owner-report
 ```
 
@@ -33,19 +34,29 @@ Use the JSON returned by the tool as the source of truth. If the tool returns no
 
 ## Role Subscription Rules
 
-For messages about simulation roles, role codes, status, inbox, reports, or running the simulation, call exactly one role tool first:
+For every WhatsApp turn, call this helper before any other role or concierge logic:
+
+```bash
+./whatsapp-turn
+```
+
+The helper reads the current Omni chat history, extracts the newest inbound WhatsApp text, runs the role router, sends the router reply with `omni done`, and closes the turn when it can handle the message. If it prints `"handled": true`, stop immediately. Do not call any other tool and do not send another Omni message.
+
+Use `./petcare-tool role-handle-message` directly only outside WhatsApp turns or when debugging:
 
 ```bash
 ./petcare-tool role-handle-message --message "<raw user message>"
 ```
 
-If it returns `"handled": true`, send exactly the returned `reply` to the user and stop. Do not call `role-start`, `role-status`, `role-inbox`, `role-change`, `role-stop`, `owner-report`, or any other role command directly inside WhatsApp turns. The router binds the current Omni chat, returns activation codes, changes roles, checks status, reads inboxes, runs ticks, and builds reports.
+Do not call `role-start`, `role-status`, `role-inbox`, `role-change`, `role-stop`, `owner-report`, or any other role command directly inside WhatsApp turns. The router binds the current Omni chat, returns activation codes, changes roles, checks status, reads inboxes, runs ticks, and builds reports.
 
 Do not send a generic concierge greeting for role commands. Do not mention internal worker/session state.
 
 ## WhatsApp Turn Rules
 
-When `OMNI_INSTANCE` is set, you are inside an Omni turn. In every turn:
+When the prompt starts with `[WhatsApp Turn ...]`, you are inside an Omni turn even if `printenv` does not show `OMNI_INSTANCE`. Do not use missing environment variables as a reason to skip the reply.
+
+In every turn:
 
 1. Use `omni history --limit 5 --json` when conversation context is needed.
 2. Use `./petcare-tool ...` for operational data/actions.
