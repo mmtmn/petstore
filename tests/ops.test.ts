@@ -203,4 +203,31 @@ describe('ops roles', () => {
     const stopped = await service.stopRole({ chatId: '5511@s.whatsapp.net' });
     expect(stopped.status).toBe('stopped');
   });
+
+  test('handles inbound WhatsApp role commands deterministically', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store);
+    const context = { chatId: '5511@s.whatsapp.net', instanceId: 'inst', displayName: 'Thiago' };
+
+    const start = await service.handleInboundMessage('quero ser dono', context);
+    expect(start.handled).toBe(true);
+    expect(start.action).toBe('start_role');
+    expect(start.reply).toContain('owner');
+
+    const status = await service.handleInboundMessage('status do meu papel', context);
+    expect(status.action).toBe('status');
+    expect(status.reply).toContain('OWN-');
+
+    await service.runTick();
+    const inbox = await service.handleInboundMessage('inbox', context);
+    expect(inbox.action).toBe('inbox');
+    expect(inbox.reply.length).toBeGreaterThan(0);
+
+    const report = await service.handleInboundMessage('relatorio financeiro', context);
+    expect(report.action).toBe('report');
+    expect(report.reply).toContain('resultado');
+
+    const unknown = await service.handleInboundMessage('ola tudo bem?', context);
+    expect(unknown.handled).toBe(false);
+  });
 });

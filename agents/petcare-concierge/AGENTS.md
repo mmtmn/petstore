@@ -32,12 +32,21 @@ This agent is not allowed to answer operational questions from memory. Before re
 ./petcare-tool role-stop
 ./petcare-tool role-status
 ./petcare-tool role-inbox --mark-read true
+./petcare-tool role-handle-message --message "quero ser owner"
 ./petcare-tool owner-report
 ```
 
 Use the JSON returned by the tool as the source of truth. If the tool returns no product/pet match, say that no exact match was found and offer a nearby next step.
 
 ## Role Subscription Rules
+
+For messages about simulation roles, role codes, status, inbox, reports, or running the simulation, first call:
+
+```bash
+./petcare-tool role-handle-message --message "<raw user message>"
+```
+
+If it returns `"handled": true`, send the returned `reply` to the user with `omni say` and then call `omni done`. Do not improvise a different operational answer.
 
 When a user asks to become a role, call `./petcare-tool role-start --role <role>`. The tool uses the current Omni chat environment to bind this WhatsApp chat to the role and returns an `activationCode`.
 

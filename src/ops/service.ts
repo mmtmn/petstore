@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { formatCents } from '../config';
 import { parseOpsRole, roleLabel, rolePrefix } from './roles';
-import type { OpsEvent, OpsRole, OpsRoleMessage, OpsTickResult, OwnerReport, RoleContext, RoleSubscription } from './types';
+import { OPS_ROLES, type OpsEvent, type OpsRole, type OpsRoleMessage, type OpsTickResult, type OwnerReport, type RoleContext, type RoleSubscription } from './types';
 
 export interface OpsStore {
   migrate(): Promise<void>;
@@ -172,6 +172,37 @@ function normalizeCode(code: string): string {
   return code.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
 }
 
+function normalizeText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function findActivationCode(message: string): string | null {
+  return message.toUpperCase().match(/\b(?:OWN|VET|CLK|DLV|TUT|ADT)-[A-Z0-9]{6}\b/)?.[0] ?? null;
+}
+
+function detectRole(message: string): OpsRole | null {
+  for (const token of ['owner', 'dono', 'proprietario']) if (message.includes(token)) return 'owner';
+  for (const token of ['vet', 'veterinario', 'veterinaria']) if (message.includes(token)) return 'vet';
+  for (const token of ['clerk', 'caixa', 'atendente', 'balconista']) if (message.includes(token)) return 'clerk';
+  for (const token of ['delivery', 'entrega', 'fornecedor']) if (message.includes(token)) return 'delivery';
+  for (const token of ['pet_owner', 'tutor', 'cliente']) if (message.includes(token)) return 'pet_owner';
+  for (const token of ['pet_adopter', 'adotante', 'adotar']) if (message.includes(token)) return 'pet_adopter';
+  return null;
+}
+
+export interface OpsMessageReply {
+  handled: boolean;
+  action: 'claim_code' | 'start_role' | 'change_role' | 'stop_role' | 'status' | 'inbox' | 'report' | 'tick' | 'help' | 'unknown';
+  reply: string;
+  subscription?: RoleSubscription | null;
+  messages?: OpsRoleMessage[];
+  report?: OwnerReport;
+  tick?: OpsTickResult;
+}
+
 export function generateActivationCode(role: OpsRole): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let suffix = '';
@@ -295,6 +326,128 @@ export class OpsService {
 
   async subscriptions(): Promise<RoleSubscription[]> {
     return this.store.listSubscriptions();
+  }
+
+  async handleInboundMessage(message: string, context: RoleContext = contextFromEnv()): Promise<OpsMessageReply> {
+    const normalized = normalizeText(message);
+    const code = findActivationCode(message);
+
+    if (code) {
+      const subscription = await this.claimCode(code, context);
+      return {
+        handled: true,
+        action: 'claim_code',
+        subscription,
+        reply: `Codigo ${subscription.activationCode} ativado. Este WhatsApp agora recebe mensagens do papel ${roleLabel(
+          subscription.role,
+        )}. Envie "inbox" para ver pendencias, "status" para ver o papel atual, "trocar para owner/vet/clerk/delivery/tutor/adotante" para mudar ou "sair" para parar.`,
+      };
+    }
+
+    if (/\b(ajuda|help|comandos|papeis|roles)\b/.test(normalized)) {
+      return {
+        handled: true,
+        action: 'help',
+        reply: `Comandos: "quero ser owner", "quero ser vet", "quero ser clerk", "quero ser delivery", "quero ser tutor", "quero ser adotante", "status", "inbox", "relatorio", "simular agora", "sair". Papeis validos: ${OPS_ROLES.join(', ')}.`,
+      };
+    }
+
+    if (/\b(sair|parar|stop|cancelar|desativar)\b/.test(normalized)) {
+      const current = await this.roleStatus(context);
+      if (!current) {
+        return {
+          handled: true,
+          action: 'stop_role',
+          subscription: null,
+          reply: 'Este WhatsApp ainda nao tem papel ativo para desativar. Envie "quero ser owner" ou outro papel para entrar na simulacao.',
+        };
+      }
+      const subscription = await this.stopRole(context);
+      return {
+        handled: true,
+        action: 'stop_role',
+        subscription,
+        reply: `Papel ${roleLabel(subscription.role)} desativado para este WhatsApp. Envie "quero ser owner" ou outro papel quando quiser voltar.`,
+      };
+    }
+
+    const role = detectRole(normalized);
+    if (role && /\b(trocar|mudar|virar|change|switch)\b/.test(normalized)) {
+      const subscription = await this.changeRole(role, context);
+      return {
+        handled: true,
+        action: 'change_role',
+        subscription,
+        reply: `Papel alterado para ${roleLabel(subscription.role)}. Codigo de roteamento: ${subscription.activationCode}. Envie "inbox" para ver pendencias.`,
+      };
+    }
+
+    if (role && /\b(quero|ser|entrar|participar|ativar|assumir|sou|start)\b/.test(normalized)) {
+      const subscription = await this.startRole(role, context);
+      return {
+        handled: true,
+        action: 'start_role',
+        subscription,
+        reply: `Pronto. Este WhatsApp esta no papel ${roleLabel(subscription.role)}. Codigo de roteamento: ${
+          subscription.activationCode
+        }. Envie "inbox" para ver mensagens da simulacao ou "sair" para parar.`,
+      };
+    }
+
+    if (/\b(status|meu papel|papel atual)\b/.test(normalized)) {
+      const subscription = await this.roleStatus(context);
+      return {
+        handled: true,
+        action: 'status',
+        subscription,
+        reply: subscription
+          ? `Papel atual: ${roleLabel(subscription.role)}. Status: ${subscription.status}. Codigo: ${subscription.activationCode}.`
+          : 'Este WhatsApp ainda nao tem papel ativo. Envie "quero ser owner", "quero ser vet", "quero ser clerk", "quero ser delivery", "quero ser tutor" ou "quero ser adotante".',
+      };
+    }
+
+    if (/\b(inbox|pendencias|mensagens|updates|atualizacoes|tarefas|o que preciso|o que eu preciso)\b/.test(normalized)) {
+      const messages = await this.inbox(context, true);
+      return {
+        handled: true,
+        action: 'inbox',
+        messages,
+        reply:
+          messages.length === 0
+            ? 'Nao ha mensagens pendentes para este papel agora.'
+            : messages.map((item) => `${item.title}: ${item.body}`).join('\n\n'),
+      };
+    }
+
+    if (/\b(relatorio|financeiro|financas|contabilidade|accounting|report)\b/.test(normalized)) {
+      const report = await this.ownerReport();
+      return {
+        handled: true,
+        action: 'report',
+        report,
+        reply: `Relatorio: receita ${formatCents(report.revenueCents)}, despesas ${formatCents(
+          Math.abs(report.expenseCents),
+        )}, resultado ${formatCents(report.netCents)}. Eventos: ${report.eventCount}. Atrasos: ${report.lateStaffEvents}. Mensagens abertas: ${
+          report.openMessages
+        }.`,
+      };
+    }
+
+    if (/\b(simular|rodar simulacao|tick)\b/.test(normalized)) {
+      const tick = await this.runTick();
+      return {
+        handled: true,
+        action: 'tick',
+        tick,
+        reply: `Simulacao rodada. Eventos: ${tick.events.length}. Mensagens geradas: ${tick.messages.length}. Envie "inbox" para ver mensagens do seu papel.`,
+      };
+    }
+
+    return {
+      handled: false,
+      action: 'unknown',
+      reply: 'Nao identifiquei um comando da simulacao. Envie "ajuda" para ver os comandos ou faca uma pergunta normal sobre pet shop, adocao ou veterinaria.',
+    };
   }
 
   async runTick(): Promise<OpsTickResult> {

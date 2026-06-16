@@ -36,6 +36,7 @@ Usage:
   bun run petcare -- role-stop
   bun run petcare -- role-status
   bun run petcare -- role-inbox [--mark-read true]
+  bun run petcare -- role-handle-message --message "quero ser owner"
 `);
   process.exit(1);
 }
@@ -264,6 +265,12 @@ try {
     case 'role-inbox': {
       await opsService().migrate();
       json({ items: await opsService().inbox(roleContext(), boolFlag(flags, 'mark-read')) });
+      break;
+    }
+
+    case 'role-handle-message': {
+      await opsService().migrate();
+      json(await opsService().handleInboundMessage(flag(flags, 'message') ?? '', roleContext()));
       break;
     }
 

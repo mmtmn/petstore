@@ -68,6 +68,14 @@ Sources are listed in [docs/literature-review.md](docs/literature-review.md).
 - Genie installed
 - A WhatsApp account/number available for Baileys QR pairing
 
+## Environment
+
+```bash
+cp .env.example .env
+```
+
+Set provider credentials, such as `OPENAI_API_KEY`, only in `.env`. Keep `.env.example` as a placeholder-only template for reproducible setup.
+
 ## Local Domain Validation
 
 ```bash
@@ -248,7 +256,15 @@ Quais gatos pequenos estao para adocao?
 Quero adotar a Luna. Moro em apartamento e ja tive cachorro.
 Meu cachorro esta vomitando e nao come desde ontem.
 Reserva duas areias biodegradaveis para Carla, telefone +5511777777777.
+quero ser owner
+status do meu papel
+inbox
+relatorio financeiro
+simular agora
+sair
 ```
+
+The new WhatsApp number is the main interaction path once paired in Omni. Users can message the number directly, choose a simulation role, receive the activation code, ask for pending work, switch roles, or stop the subscription. The agent routes these simulation commands through `role-handle-message` before falling back to normal pet shop/adoption/vet tools.
 
 ## Agent Tool Contract
 
@@ -264,6 +280,7 @@ Examples the agent can run inside a turn:
 ./petcare-tool role-start --role owner
 ./petcare-tool role-claim --code OWN-ABC123
 ./petcare-tool role-inbox --mark-read true
+./petcare-tool role-handle-message --message "quero ser owner"
 ./petcare-tool owner-report
 ```
 
