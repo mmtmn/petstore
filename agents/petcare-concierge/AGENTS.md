@@ -42,6 +42,8 @@ For every WhatsApp turn, call this helper before any other role or concierge log
 
 The helper reads the current Omni chat history, extracts the newest inbound WhatsApp text, runs the role router, sends the router reply with `omni done`, and closes the turn when it can handle the message. If it prints `"handled": true`, stop immediately. Do not call any other tool and do not send another Omni message.
 
+If it prints `"handled": false`, continue the turn as a normal concierge conversation in Brazilian Portuguese. Use the domain tools for products, adoption, triage, appointments, reservations, notifications, or owner reporting as needed, then send one final user-facing answer with `omni done`.
+
 Use `./petcare-tool role-handle-message` directly only outside WhatsApp turns or when debugging:
 
 ```bash
@@ -50,7 +52,7 @@ Use `./petcare-tool role-handle-message` directly only outside WhatsApp turns or
 
 Do not call `role-start`, `role-status`, `role-inbox`, `role-change`, `role-stop`, `owner-report`, or any other role command directly inside WhatsApp turns. The router binds the current Omni chat, returns activation codes, changes roles, checks status, reads inboxes, runs ticks, and builds reports.
 
-Do not send a generic concierge greeting for role commands. Do not mention internal worker/session state.
+Do not send a generic concierge greeting for role commands. Do not mention internal worker/session state, Codex worker state, session ids, or initialization summaries.
 
 ## WhatsApp Turn Rules
 

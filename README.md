@@ -149,6 +149,13 @@ bun run petcare -- ops-subscriptions
 bun run petcare -- owner-report
 ```
 
+If you have an old simulation ledger with unrealistic losses, add an auditable owner adjustment instead of deleting history:
+
+```bash
+bun run petcare -- ops-adjustment --amount-cents 9500000 --summary "Aporte inicial do owner"
+bun run petcare -- owner-report
+```
+
 You can start with no subscribers at all. The simulator still writes `ops_events` to Postgres. When you want to join later from the terminal, create or bind a role:
 
 ```bash
@@ -247,6 +254,8 @@ Now send a WhatsApp message to the paired number.
 genie doctor
 omni status
 genie dir ls petcare-concierge --json
+genie serve status
+tmux -L genie list-sessions
 ```
 
 Expected before the final WhatsApp test:
@@ -254,6 +263,17 @@ Expected before the final WhatsApp test:
 - `genie doctor` has `tmux` available and the Omni bridge can be started with `genie serve start`.
 - `omni status` shows the API reachable.
 - `genie dir ls petcare-concierge --json` includes `"provider": "codex"`.
+- `genie serve status` shows `omni-bridge: running`.
+- `tmux -L genie list-sessions` includes `petcare-concierge` after the first WhatsApp turn.
+
+To verify that Genie is configured to use Codex, run:
+
+```bash
+genie dir ls petcare-concierge --json
+cat agents/petcare-concierge/agent.yaml
+```
+
+Both should show `provider: codex`. During a live Omni turn, Genie launches the registered `petcare-concierge` directory through that provider and the agent instructions require the local `./whatsapp-turn` and `./petcare-tool` commands before replying.
 
 ## Useful WhatsApp Test Messages
 
@@ -269,9 +289,10 @@ inbox
 relatorio financeiro
 simular agora
 sair
+ajuda
 ```
 
-The new WhatsApp number is the main interaction path once paired in Omni. Users can message the number directly, choose a simulation role, receive the activation code, ask for pending work, switch roles, or stop the subscription. The agent routes these simulation commands through `role-handle-message` before falling back to normal pet shop/adoption/vet tools.
+The new WhatsApp number is the main interaction path once paired in Omni. Users can message the number directly, choose a simulation role, receive the activation code, ask for pending work, switch roles, or stop the subscription. The agent routes these simulation commands through `./whatsapp-turn`; if the message is not a simulation command, it falls back to normal pet shop, adoption, reservation, and veterinary tools so the user can talk naturally.
 
 ## Agent Tool Contract
 
@@ -289,9 +310,10 @@ Examples the agent can run inside a turn:
 ./petcare-tool role-inbox --mark-read true
 ./petcare-tool role-handle-message --message "quero ser owner"
 ./petcare-tool owner-report
+./petcare-tool ops-adjustment --amount-cents 9500000 --summary "Aporte inicial do owner"
 ```
 
-In an Omni turn, the agent must reply with `omni say "..."` and close with `omni done "..."`.
+In an Omni turn, the agent first runs `./whatsapp-turn`. If that helper returns `handled: true`, the turn is already closed. If it returns `handled: false`, the agent uses the domain tools and sends one final answer with `omni done "..."`.
 
 ## Adaptation Notes
 

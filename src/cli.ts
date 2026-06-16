@@ -29,6 +29,7 @@ Usage:
   bun run petcare -- ops-messages [--limit 20]
   bun run petcare -- ops-subscriptions
   bun run petcare -- owner-report
+  bun run petcare -- ops-adjustment --amount-cents 9500000 --summary "Aporte inicial do owner"
   bun run petcare -- role-code --role owner --display-name Thiago --phone +5511999999999
   bun run petcare -- role-claim --code OWN-ABC123 [--chat-id wa-chat --instance-id omni-instance]
   bun run petcare -- role-start --role vet [--display-name Ana]
@@ -217,6 +218,17 @@ try {
     case 'owner-report': {
       await opsService().migrate();
       json({ report: await opsService().ownerReport() });
+      break;
+    }
+
+    case 'ops-adjustment': {
+      await opsService().migrate();
+      const amountCents = intFlag(flags, 'amount-cents');
+      if (!amountCents) throw new Error('Provide --amount-cents as a non-zero integer');
+      json({
+        event: await opsService().recordLedgerAdjustment(amountCents, flag(flags, 'summary') ?? 'Ajuste operacional do owner'),
+        report: await opsService().ownerReport(),
+      });
       break;
     }
 

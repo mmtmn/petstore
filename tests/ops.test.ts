@@ -230,4 +230,39 @@ describe('ops roles', () => {
     const unknown = await service.handleInboundMessage('ola tudo bem?', context);
     expect(unknown.handled).toBe(false);
   });
+
+  test('records owner ledger adjustments without mutating previous events', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store);
+
+    await service.recordLedgerAdjustment(9500000, 'Aporte inicial do owner');
+    const report = await service.ownerReport();
+
+    expect(report.revenueCents).toBe(9500000);
+    expect(report.netCents).toBe(9500000);
+    expect(store.events.at(-1)?.kind).toBe('ledger_adjustment');
+    expect(store.events.at(-1)?.summary).toBe('Aporte inicial do owner');
+  });
+
+  test('summarizes large WhatsApp inbox batches', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store);
+    const context = { chatId: '5511@s.whatsapp.net', instanceId: 'inst', displayName: 'Thiago' };
+    const sub = await service.startRole('owner', context);
+
+    for (let i = 1; i <= 8; i += 1) {
+      await store.createRoleMessage({
+        subscription: sub,
+        routingCode: sub.activationCode,
+        title: `Pendencia ${i}`,
+        body: `Mensagem ${i}`,
+      });
+    }
+
+    const inbox = await service.handleInboundMessage('inbox', context);
+
+    expect(inbox.reply).toContain('Mostrei 6 de 8 pendencias');
+    expect(inbox.reply).not.toContain('Pendencia 7');
+    expect(store.messages.every((message) => message.status === 'read')).toBe(true);
+  });
 });

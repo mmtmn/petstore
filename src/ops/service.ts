@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { formatCents } from '../config';
 import { parseOpsRole, roleLabel, rolePrefix } from './roles';
-import { OPS_ROLES, type OpsEvent, type OpsRole, type OpsRoleMessage, type OpsTickResult, type OwnerReport, type RoleContext, type RoleSubscription } from './types';
+import { type OpsEvent, type OpsRole, type OpsRoleMessage, type OpsTickResult, type OwnerReport, type RoleContext, type RoleSubscription } from './types';
 
 export interface OpsStore {
   migrate(): Promise<void>;
@@ -67,7 +67,7 @@ const SCENARIOS: Array<{
     kind: 'sale',
     role: 'clerk',
     severity: 'info',
-    amountCents: 18990,
+    amountCents: 26990,
     title: 'Caixa registrou venda',
     body: 'Venda de racao sensivel 10kg registrada no caixa. Atualize o estoque e confirme reposicao se necessario.',
     summary: 'Venda registrada no caixa.',
@@ -85,19 +85,19 @@ const SCENARIOS: Array<{
     kind: 'vet_care',
     role: 'vet',
     severity: 'warning',
-    amountCents: -6500,
+    amountCents: 18500,
     title: 'Pet em cuidado veterinario',
-    body: 'Cachorro com vomito recorrente precisa de avaliacao, medicacao e retorno com o tutor. Nao diagnosticar sem exame.',
-    summary: 'Vet recebeu caso clinico prioritario.',
+    body: 'Cachorro com vomito recorrente precisa de avaliacao, medicacao e retorno com o tutor. Receita prevista ja considera custo de insumos.',
+    summary: 'Atendimento veterinario prioritario gerou receita liquida.',
   },
   {
     kind: 'vet_surgery',
     role: 'vet',
     severity: 'critical',
-    amountCents: -42000,
+    amountCents: 38000,
     title: 'Cirurgia agendada',
-    body: 'Gato resgatado precisa de procedimento. Confirme sala, materiais, jejum e reuniao com o cliente responsavel.',
-    summary: 'Cirurgia veterinaria exigiu preparacao.',
+    body: 'Gato resgatado precisa de procedimento. Confirme sala, materiais, jejum, margem de seguranca e reuniao com o cliente responsavel.',
+    summary: 'Cirurgia veterinaria agendada com receita liquida prevista.',
   },
   {
     kind: 'staff_late',
@@ -112,7 +112,7 @@ const SCENARIOS: Array<{
     kind: 'delivery_negotiation',
     role: 'delivery',
     severity: 'info',
-    amountCents: -12000,
+    amountCents: -6000,
     title: 'Entrega negociada',
     body: 'Fornecedor negociou preco de entrega de medicamentos e itens de loja. Confirme horario de chegada e condicao dos itens.',
     summary: 'Entrega e preco negociados com owner.',
@@ -130,19 +130,19 @@ const SCENARIOS: Array<{
     kind: 'pet_owner_sick_pet',
     role: 'pet_owner',
     severity: 'warning',
-    amountCents: -15000,
+    amountCents: 15000,
     title: 'Pet precisa de consulta',
     body: 'Seu pet apresentou sintomas. Agende consulta com o veterinario e reserve orcamento para atendimento.',
-    summary: 'Tutor precisa agendar consulta.',
+    summary: 'Tutor precisa agendar consulta que gera receita clinica.',
   },
   {
     kind: 'pet_owner_needs_items',
     role: 'pet_owner',
     severity: 'info',
-    amountCents: -8990,
+    amountCents: 8990,
     title: 'Itens acabando',
     body: 'Racao, areia ou brinquedos estao acabando. Fale com o atendente para comprar antes de faltar.',
-    summary: 'Tutor precisa comprar itens.',
+    summary: 'Tutor precisa comprar itens de loja.',
   },
   {
     kind: 'adopter_screening',
@@ -191,6 +191,66 @@ function detectRole(message: string): OpsRole | null {
   for (const token of ['pet_owner', 'tutor', 'cliente']) if (message.includes(token)) return 'pet_owner';
   for (const token of ['pet_adopter', 'adotante', 'adotar']) if (message.includes(token)) return 'pet_adopter';
   return null;
+}
+
+function roleOptionsText(): string {
+  return 'owner, vet, clerk, delivery, tutor ou adotante';
+}
+
+function formatRoleIntro(subscription: RoleSubscription, verb = 'ativado'): string {
+  return [
+    `Pronto. Este WhatsApp foi ${verb} como ${roleLabel(subscription.role)}.`,
+    `Codigo de roteamento: ${subscription.activationCode}.`,
+    'Comandos uteis: "status", "inbox", "relatorio" se voce for owner, "simular agora", "trocar para vet" ou "sair".',
+    'Voce tambem pode mandar perguntas normais sobre produtos, adocao ou veterinaria; quando nao for comando da simulacao, eu sigo como concierge da loja.',
+  ].join('\n');
+}
+
+function formatHelpReply(): string {
+  return [
+    'Esta conversa controla a simulacao da PetCare e tambem funciona como atendimento da loja.',
+    `Para entrar na simulacao, envie "quero ser owner", "quero ser vet", "quero ser clerk", "quero ser delivery", "quero ser tutor" ou "quero ser adotante". Papeis: ${roleOptionsText()}.`,
+    'Depois use "status" para ver seu papel, "inbox" para ler tarefas, "simular agora" para gerar eventos, "relatorio financeiro" para ver a loja, "trocar para ..." para mudar e "sair" para parar.',
+    'Fora desses comandos, pode conversar normalmente: estoque, reserva de produtos, triagem veterinaria, consultas e adocao.',
+  ].join('\n');
+}
+
+function formatStatusReply(subscription: RoleSubscription | null): string {
+  if (!subscription) {
+    return [
+      'Este WhatsApp ainda nao tem papel ativo na simulacao.',
+      'Envie "quero ser owner", "quero ser vet", "quero ser clerk", "quero ser delivery", "quero ser tutor" ou "quero ser adotante".',
+      'Se preferir, pode simplesmente fazer uma pergunta normal sobre a loja.',
+    ].join('\n');
+  }
+  return [
+    `Papel atual: ${roleLabel(subscription.role)}.`,
+    `Status: ${subscription.status}. Codigo: ${subscription.activationCode}.`,
+    'Use "inbox" para ver pendencias desse papel, "trocar para ..." para mudar ou "sair" para encerrar a assinatura.',
+  ].join('\n');
+}
+
+function formatInboxReply(messages: OpsRoleMessage[]): string {
+  if (messages.length === 0) {
+    return 'Nao ha mensagens pendentes para este papel agora. Voce pode enviar "simular agora" para avancar a loja ou fazer uma pergunta normal ao concierge.';
+  }
+  const visible = messages.slice(0, 6).map((item) => `${item.title}: ${item.body}`).join('\n\n');
+  if (messages.length <= 6) return visible;
+  return `${visible}\n\nMostrei 6 de ${messages.length} pendencias e marquei o lote como lido. Envie "inbox" de novo para ver novas pendencias.`;
+}
+
+function formatReportReply(report: OwnerReport): string {
+  const cashStatus =
+    report.netCents >= 0
+      ? 'operacao positiva'
+      : 'operacao negativa no historico atual; avalie precos, custos e ajustes de capital';
+  return [
+    `Relatorio financeiro: receita ${formatCents(report.revenueCents)}, despesas ${formatCents(Math.abs(report.expenseCents))}, resultado ${formatCents(
+      report.netCents,
+    )}.`,
+    `Eventos: ${report.eventCount}. Atrasos: ${report.lateStaffEvents}. Mensagens abertas: ${report.openMessages}.`,
+    `Leitura: ${cashStatus}.`,
+  ].join('\n');
 }
 
 export interface OpsMessageReply {
@@ -316,6 +376,24 @@ export class OpsService {
     return this.store.ownerReport();
   }
 
+  async recordLedgerAdjustment(amountCents: number, summary = 'Ajuste operacional do owner'): Promise<OpsEvent> {
+    if (!Number.isInteger(amountCents) || amountCents === 0) {
+      throw new Error('Ledger adjustment amount must be a non-zero integer in cents');
+    }
+    return this.store.createEvent({
+      kind: 'ledger_adjustment',
+      actorRole: 'owner',
+      actorName: roleLabel('owner'),
+      severity: amountCents > 0 ? 'info' : 'warning',
+      amountCents,
+      summary,
+      metadata: {
+        source: 'manual_owner_adjustment',
+        amount: formatCents(Math.abs(amountCents)),
+      },
+    });
+  }
+
   async recentEvents(limit = 20): Promise<OpsEvent[]> {
     return this.store.listRecentEvents(Math.max(1, Math.min(limit, 100)));
   }
@@ -338,9 +416,7 @@ export class OpsService {
         handled: true,
         action: 'claim_code',
         subscription,
-        reply: `Codigo ${subscription.activationCode} ativado. Este WhatsApp agora recebe mensagens do papel ${roleLabel(
-          subscription.role,
-        )}. Envie "inbox" para ver pendencias, "status" para ver o papel atual, "trocar para owner/vet/clerk/delivery/tutor/adotante" para mudar ou "sair" para parar.`,
+        reply: formatRoleIntro(subscription, 'ativado'),
       };
     }
 
@@ -348,7 +424,7 @@ export class OpsService {
       return {
         handled: true,
         action: 'help',
-        reply: `Comandos: "quero ser owner", "quero ser vet", "quero ser clerk", "quero ser delivery", "quero ser tutor", "quero ser adotante", "status", "inbox", "relatorio", "simular agora", "sair". Papeis validos: ${OPS_ROLES.join(', ')}.`,
+        reply: formatHelpReply(),
       };
     }
 
@@ -359,7 +435,7 @@ export class OpsService {
           handled: true,
           action: 'stop_role',
           subscription: null,
-          reply: 'Este WhatsApp ainda nao tem papel ativo para desativar. Envie "quero ser owner" ou outro papel para entrar na simulacao.',
+          reply: `Este WhatsApp ainda nao tem papel ativo para desativar. Envie "quero ser owner" ou outro papel (${roleOptionsText()}) para entrar na simulacao.`,
         };
       }
       const subscription = await this.stopRole(context);
@@ -378,7 +454,7 @@ export class OpsService {
         handled: true,
         action: 'change_role',
         subscription,
-        reply: `Papel alterado para ${roleLabel(subscription.role)}. Codigo de roteamento: ${subscription.activationCode}. Envie "inbox" para ver pendencias.`,
+        reply: formatRoleIntro(subscription, 'alterado'),
       };
     }
 
@@ -388,9 +464,7 @@ export class OpsService {
         handled: true,
         action: 'start_role',
         subscription,
-        reply: `Pronto. Este WhatsApp esta no papel ${roleLabel(subscription.role)}. Codigo de roteamento: ${
-          subscription.activationCode
-        }. Envie "inbox" para ver mensagens da simulacao ou "sair" para parar.`,
+        reply: formatRoleIntro(subscription),
       };
     }
 
@@ -400,9 +474,7 @@ export class OpsService {
         handled: true,
         action: 'status',
         subscription,
-        reply: subscription
-          ? `Papel atual: ${roleLabel(subscription.role)}. Status: ${subscription.status}. Codigo: ${subscription.activationCode}.`
-          : 'Este WhatsApp ainda nao tem papel ativo. Envie "quero ser owner", "quero ser vet", "quero ser clerk", "quero ser delivery", "quero ser tutor" ou "quero ser adotante".',
+        reply: formatStatusReply(subscription),
       };
     }
 
@@ -412,10 +484,7 @@ export class OpsService {
         handled: true,
         action: 'inbox',
         messages,
-        reply:
-          messages.length === 0
-            ? 'Nao ha mensagens pendentes para este papel agora.'
-            : messages.map((item) => `${item.title}: ${item.body}`).join('\n\n'),
+        reply: formatInboxReply(messages),
       };
     }
 
@@ -425,11 +494,7 @@ export class OpsService {
         handled: true,
         action: 'report',
         report,
-        reply: `Relatorio: receita ${formatCents(report.revenueCents)}, despesas ${formatCents(
-          Math.abs(report.expenseCents),
-        )}, resultado ${formatCents(report.netCents)}. Eventos: ${report.eventCount}. Atrasos: ${report.lateStaffEvents}. Mensagens abertas: ${
-          report.openMessages
-        }.`,
+        reply: formatReportReply(report),
       };
     }
 
