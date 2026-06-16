@@ -1,0 +1,10 @@
+{
+  "name": "petstore",
+  "agents": {
+    "defaults": {}
+  },
+  "tmux": {
+    "socket": "genie"
+  },
+  "sdk": {}
+}

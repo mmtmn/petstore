@@ -8,3 +8,4 @@ data/*.sqlite-wal
 coverage/
 dist/
 *.log
+.genie/worktrees/
