@@ -197,7 +197,7 @@ Create and pair a WhatsApp Baileys instance:
 ```bash
 omni instances create --name petcare-wa --channel whatsapp-baileys
 omni instances list
-omni instances qr <instance-id> --watch
+omni instances qr <instance-id> --no-watch
 ```
 
 If QR codes expire too many times, Omni pauses QR generation until you manually reconnect:

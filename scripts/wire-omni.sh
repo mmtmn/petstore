@@ -30,4 +30,4 @@ echo "Start Genie bridge/server if it is not already running:"
 echo "  genie serve start"
 echo
 echo "For WhatsApp QR pairing:"
-echo "  omni instances qr $INSTANCE_ID --watch"
+echo "  omni instances qr $INSTANCE_ID --no-watch"

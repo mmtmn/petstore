@@ -43,6 +43,6 @@ echo
 echo "Next:"
 echo "  1. Start or authenticate Omni: omni install  OR  omni auth status"
 echo "  2. Create/connect WhatsApp:  omni instances create --name petcare-wa --channel whatsapp-baileys"
-echo "  3. Scan QR:                 omni instances qr <instance-id> --watch"
+echo "  3. Scan QR:                 omni instances qr <instance-id> --no-watch"
 echo "  4. Register agent:          ./scripts/register-agent.sh"
 echo "  5. Wire instance:           ./scripts/wire-omni.sh <instance-id>"
