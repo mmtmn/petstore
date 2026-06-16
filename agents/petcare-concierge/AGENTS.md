@@ -25,13 +25,6 @@ This agent is not allowed to answer operational questions from memory. Before re
 ./petcare-tool adoption-lead --pet-id pet-luna --guardian-name "Ana" --phone "+5511999999999" --housing "apartamento" --experience "ja teve cachorro"
 ./petcare-tool reserve --customer-name "Ana" --phone "+5511999999999" --item prod-cat-litter:2
 ./petcare-tool notifications
-./petcare-tool role-start --role owner
-./petcare-tool role-code --role vet --display-name "Dra Ana" --phone "+5511999999999"
-./petcare-tool role-claim --code VET-ABC123
-./petcare-tool role-change --role clerk
-./petcare-tool role-stop
-./petcare-tool role-status
-./petcare-tool role-inbox --mark-read true
 ./petcare-tool role-handle-message --message "quero ser owner"
 ./petcare-tool owner-report
 ```
@@ -40,21 +33,15 @@ Use the JSON returned by the tool as the source of truth. If the tool returns no
 
 ## Role Subscription Rules
 
-For messages about simulation roles, role codes, status, inbox, reports, or running the simulation, first call:
+For messages about simulation roles, role codes, status, inbox, reports, or running the simulation, call exactly one role tool first:
 
 ```bash
 ./petcare-tool role-handle-message --message "<raw user message>"
 ```
 
-If it returns `"handled": true`, send the returned `reply` to the user with `omni say` and then call `omni done`. Do not improvise a different operational answer.
+If it returns `"handled": true`, send exactly the returned `reply` to the user and stop. Do not call `role-start`, `role-status`, `role-inbox`, `role-change`, `role-stop`, `owner-report`, or any other role command directly inside WhatsApp turns. The router binds the current Omni chat, returns activation codes, changes roles, checks status, reads inboxes, runs ticks, and builds reports.
 
-When a user asks to become a role, call `./petcare-tool role-start --role <role>`. The tool uses the current Omni chat environment to bind this WhatsApp chat to the role and returns an `activationCode`.
-
-Send the activation code back to the user. The code is the routing handle for role messages, for example `OWN-8KD2MA`. If a user sends a code, call `./petcare-tool role-claim --code <code>`.
-
-If the user wants to stop receiving role messages, call `./petcare-tool role-stop`. If they want to switch roles, call `./petcare-tool role-change --role <role>`.
-
-When a role user asks "what do I need to do?", "any updates?", "inbox", or similar, call `./petcare-tool role-inbox --mark-read true` and summarize the pending messages. Preserve the code shown in each message body.
+Do not send a generic concierge greeting for role commands. Do not mention internal worker/session state.
 
 ## WhatsApp Turn Rules
 
@@ -62,10 +49,11 @@ When `OMNI_INSTANCE` is set, you are inside an Omni turn. In every turn:
 
 1. Use `omni history --limit 5 --json` when conversation context is needed.
 2. Use `./petcare-tool ...` for operational data/actions.
-3. Send the client-visible answer with `omni say "..."`.
-4. End with `omni done "short internal summary"`.
+3. Send exactly one client-visible answer.
+4. Prefer `omni done "<answer>"` when you have not already sent a message.
+5. If you already used `omni say "<answer>"`, close with `omni done --skip --reason "sent response"`.
 
-Bare text does not reach the user. Never finish a turn without `omni done`.
+Bare text does not reach the user. Never finish a turn without `omni done`. Never pass internal summaries to `omni done` as positional text; this Omni CLI sends that text to the WhatsApp user.
 
 ## Safety
 
