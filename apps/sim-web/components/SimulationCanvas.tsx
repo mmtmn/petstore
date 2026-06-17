@@ -152,6 +152,18 @@ function routeFromRightToEntrance(): Point[] {
   return [zones.exitRight, zones.roadRight, zones.entrance];
 }
 
+function routeFromStoreToRightExit(start: Point): Point[] {
+  return [start, zones.lobby, zones.entrance, zones.roadRight, zones.exitRight];
+}
+
+function routeFromClinicToRightExit(start: Point): Point[] {
+  return [start, zones.clinicDoor, zones.centralHall, zones.lobby, zones.entrance, zones.roadRight, zones.exitRight];
+}
+
+function routeFromAdoptionToRightExit(start: Point): Point[] {
+  return [start, zones.adoptionDoor, zones.roadRight, zones.exitRight];
+}
+
 function routeFromHomeToLobby(role: Role, destination: Point): Point[] {
   if (role === 'owner') return [roleHome.owner, zones.officeDoor, zones.centralHall, destination];
   if (role === 'vet') return [roleHome.vet, zones.clinicDoor, zones.centralHall, destination];
@@ -189,6 +201,7 @@ function resolveActorOverlap(actors: Actor[], positions: Record<string, RuntimeA
   const drawable = actors.flatMap((actor): DrawableActor[] => {
     const runtime = positions[actor.id];
     if (!runtime || !actorVisible(actor, step) || (actor.role === 'delivery' && deliveryDriving)) return [];
+    if (runtime.x < -70 || runtime.x > WORLD_WIDTH + 20 || runtime.y < -90 || runtime.y > WORLD_HEIGHT + 70) return [];
     return [{ actor, runtime, point: { x: runtime.x, y: runtime.y } }];
   });
 
@@ -220,8 +233,8 @@ function resolveActorOverlap(actors: Actor[], positions: Record<string, RuntimeA
   return drawable.map((item) => ({
     ...item,
     point: {
-      x: clamp(item.point.x, 34, WORLD_WIDTH - 34),
-      y: clamp(item.point.y, 92, WORLD_HEIGHT - 42),
+      x: clamp(item.point.x, -60, WORLD_WIDTH + 40),
+      y: clamp(item.point.y, 82, WORLD_HEIGHT + 30),
     },
   }));
 }
@@ -239,6 +252,11 @@ function metadataPetKind(event: EventItem | undefined): PetKind {
   if (petName) return adoptablePets.find((pet) => pet.name === petName)?.kind ?? (hashString(petName) % 3 === 0 ? 'cat' : 'dog');
   const seed = metadataText(event, 'clientName') ?? event?.id ?? 'animal';
   return hashString(seed) % 4 === 0 ? 'cat' : 'dog';
+}
+
+function adoptionApproved(event: EventItem | undefined): boolean {
+  if (!event) return false;
+  return event.kind === 'adoption_approved' || event.metadata.approved === true || event.metadata.approved === 1;
 }
 
 function actorLabel(actor: Actor, step: ActionStep | null): string {
@@ -581,11 +599,15 @@ function roleTarget(role: Role, step: ActionStep | null, progress: number, now: 
     }
     if (role === 'owner') {
       if (step.kind === 'owner_reorder') return walkRoute([zones.ownerDesk, zones.officeDoor, zones.centralHall, zones.lobby, zones.receiving, zones.stock], progress);
-      return progress < 0.48 ? idlePoint(zones.ownerDesk, role, now) : walkRoute([zones.ownerDesk, zones.officeDoor, zones.centralHall, zones.lobby, zones.receiving], (progress - 0.48) / 0.52);
+      if (progress < 0.48) return idlePoint(zones.ownerDesk, role, now);
+      if (progress < 0.82) return walkRoute([zones.ownerDesk, zones.officeDoor, zones.centralHall, zones.lobby, zones.receiving], (progress - 0.48) / 0.34);
+      return walkRoute([zones.receiving, zones.lobby, zones.centralHall, zones.officeDoor, zones.ownerDesk], (progress - 0.82) / 0.18);
     }
     if (role === 'clerk') {
       if (step.kind === 'owner_reorder') return idlePoint(zones.stock, role, now);
-      return progress < 0.42 ? idlePoint(zones.counter, role, now) : walkRoute([zones.counter, zones.shopAisle, zones.lobby, zones.receiving, zones.stock], (progress - 0.42) / 0.58);
+      if (progress < 0.42) return idlePoint(zones.counter, role, now);
+      if (progress < 0.8) return walkRoute([zones.counter, zones.shopAisle, zones.lobby, zones.receiving, zones.stock], (progress - 0.42) / 0.38);
+      return walkRoute([zones.stock, zones.receiving, zones.lobby, zones.shopAisle, zones.counter], (progress - 0.8) / 0.2);
     }
     if (role === 'pet_owner' || role === 'pet_adopter') {
       return { x: 1000, y: roleHome[role].y };
@@ -598,13 +620,15 @@ function roleTarget(role: Role, step: ActionStep | null, progress: number, now: 
 
   if (step.group === 'retail_inventory') {
     if (role === 'pet_owner') {
-      if (progress < 0.34) return walkRoute(routeFromRightToEntrance(), progress / 0.34);
-      if (progress < 0.68) return walkRoute([zones.entrance, zones.lobby, zones.shopAisle, zones.retailShelf], (progress - 0.34) / 0.34);
-      return walkRoute([zones.retailShelf, zones.shopAisle, zones.counter], (progress - 0.68) / 0.32);
+      if (progress < 0.26) return walkRoute(routeFromRightToEntrance(), progress / 0.26);
+      if (progress < 0.5) return walkRoute([zones.entrance, zones.lobby, zones.shopAisle, zones.retailShelf], (progress - 0.26) / 0.24);
+      if (progress < 0.7) return walkRoute([zones.retailShelf, zones.shopAisle, zones.counter], (progress - 0.5) / 0.2);
+      return walkRoute(routeFromStoreToRightExit(zones.counter), (progress - 0.7) / 0.3);
     }
     if (role === 'clerk') {
-      if (progress < 0.55) return walkRoute([zones.counter, zones.shopAisle, zones.retailShelf], progress / 0.55);
-      return walkRoute([zones.retailShelf, zones.shopAisle, zones.counter], (progress - 0.55) / 0.45);
+      if (progress < 0.38) return walkRoute([zones.counter, zones.shopAisle, zones.retailShelf], progress / 0.38);
+      if (progress < 0.64) return walkRoute([zones.retailShelf, zones.shopAisle, zones.counter], (progress - 0.38) / 0.26);
+      return idlePoint(zones.counter, role, now);
     }
     if (role === 'owner') return idlePoint(zones.ownerDesk, role, now);
     if (role === 'vet') return idlePoint(zones.examTable, role, now);
@@ -616,10 +640,15 @@ function roleTarget(role: Role, step: ActionStep | null, progress: number, now: 
   if (step.group === 'clinic') {
     if (role === 'pet_owner') {
       if (progress < 0.22) return walkRoute(routeFromRightToEntrance(), progress / 0.22);
-      if (progress < 0.54) return walkRoute([zones.entrance, zones.lobby, zones.centralHall, zones.clinicDoor], (progress - 0.22) / 0.32);
-      return walkRoute([zones.clinicDoor, zones.examTable], (progress - 0.54) / 0.46);
+      if (progress < 0.48) return walkRoute([zones.entrance, zones.lobby, zones.centralHall, zones.clinicDoor], (progress - 0.22) / 0.26);
+      if (progress < 0.7) return walkRoute([zones.clinicDoor, zones.examTable], (progress - 0.48) / 0.22);
+      return walkRoute(routeFromClinicToRightExit(zones.examTable), (progress - 0.7) / 0.3);
     }
-    if (role === 'vet') return progress < 0.3 ? idlePoint(zones.examTable, role, now) : walkRoute([zones.examTable, { x: 640, y: 286 }], (progress - 0.3) / 0.7);
+    if (role === 'vet') {
+      if (progress < 0.3) return idlePoint(zones.examTable, role, now);
+      if (progress < 0.7) return walkRoute([zones.examTable, { x: 640, y: 286 }], (progress - 0.3) / 0.4);
+      return walkRoute([{ x: 640, y: 286 }, zones.examTable], (progress - 0.7) / 0.3);
+    }
     if (role === 'owner') return idlePoint(zones.ownerDesk, role, now);
     if (role === 'clerk') return idlePoint(zones.counter, role, now);
     if (role === 'pet_adopter') return { x: 1000, y: roleHome[role].y };
@@ -630,10 +659,17 @@ function roleTarget(role: Role, step: ActionStep | null, progress: number, now: 
   if (step.group === 'adoption') {
     if (role === 'pet_adopter') {
       if (progress < 0.42) return walkRoute([zones.exitRight, zones.roadRight, zones.adoptionDoor, zones.adoptionDesk], progress / 0.42);
-      return walkRoute([zones.adoptionDesk, zones.adoptionDoor, zones.adoptionPen], (progress - 0.42) / 0.58);
+      if (progress < 0.72) return walkRoute([zones.adoptionDesk, zones.adoptionDoor, zones.adoptionPen], (progress - 0.42) / 0.3);
+      return walkRoute(routeFromAdoptionToRightExit(zones.adoptionPen), (progress - 0.72) / 0.28);
     }
-    if (role === 'vet') return walkRoute([zones.examTable, zones.clinicDoor, zones.centralHall, zones.adoptionDoor, zones.adoptionDesk], progress);
-    if (role === 'owner' && step.kind === 'adopter_rejected') return walkRoute([zones.ownerDesk, zones.officeDoor, zones.centralHall, zones.adoptionDoor, zones.adoptionDesk], progress);
+    if (role === 'vet') {
+      if (progress < 0.68) return walkRoute([zones.examTable, zones.clinicDoor, zones.centralHall, zones.adoptionDoor, zones.adoptionDesk], progress / 0.68);
+      return walkRoute([zones.adoptionDesk, zones.adoptionDoor, zones.centralHall, zones.clinicDoor, zones.examTable], (progress - 0.68) / 0.32);
+    }
+    if (role === 'owner' && step.kind === 'adopter_rejected') {
+      if (progress < 0.68) return walkRoute([zones.ownerDesk, zones.officeDoor, zones.centralHall, zones.adoptionDoor, zones.adoptionDesk], progress / 0.68);
+      return walkRoute([zones.adoptionDesk, zones.adoptionDoor, zones.centralHall, zones.officeDoor, zones.ownerDesk], (progress - 0.68) / 0.32);
+    }
     if (role === 'owner') return idlePoint(zones.ownerDesk, role, now);
     if (role === 'clerk') return idlePoint(zones.counter, role, now);
     if (role === 'pet_owner') return { x: 1000, y: roleHome[role].y };
@@ -644,8 +680,16 @@ function roleTarget(role: Role, step: ActionStep | null, progress: number, now: 
   if (step.group === 'manual') {
     const actorRole = step.actorRole ?? 'owner';
     const targetRole = step.targetRole ?? 'owner';
-    if (role === actorRole) return walkRoute(routeFromHomeToLobby(role, { x: zones.lobby.x - 26, y: zones.lobby.y }), progress);
-    if (role === targetRole) return walkRoute(routeFromHomeToLobby(role, { x: zones.lobby.x + 26, y: zones.lobby.y }), progress);
+    if (role === actorRole) {
+      const route = routeFromHomeToLobby(role, { x: zones.lobby.x - 26, y: zones.lobby.y });
+      if (progress < 0.7) return walkRoute(route, progress / 0.7);
+      return walkRoute(reverseRoute(route), (progress - 0.7) / 0.3);
+    }
+    if (role === targetRole) {
+      const route = routeFromHomeToLobby(role, { x: zones.lobby.x + 26, y: zones.lobby.y });
+      if (progress < 0.74) return walkRoute(route, progress / 0.74);
+      return walkRoute(reverseRoute(route), (progress - 0.74) / 0.26);
+    }
     return idlePoint(roleHome[role], role, now);
   }
 
@@ -673,6 +717,10 @@ function petTarget(step: ActionStep | null, progress: number, kind: PetKind): Po
     return progress < 0.55 ? { x: owner.x + 20, y: owner.y + 10 } : { x: 596, y: 232 };
   }
   if (step.group === 'adoption') {
+    if (adoptionApproved(step.event) && progress >= 0.72) {
+      const adopter = roleTarget('pet_adopter', step, progress, 0);
+      return { x: adopter.x + 24, y: Math.min(adopter.y + 10, 418) };
+    }
     return progress < 0.66 ? { x: 788, y: 250 } : mixPoint({ x: 788, y: 250 }, { x: 744, y: 260 }, (progress - 0.66) / 0.34);
   }
   return kind === 'cat' ? { x: 790, y: 254 } : { x: 390, y: 366 };

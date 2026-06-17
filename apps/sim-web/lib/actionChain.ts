@@ -65,8 +65,8 @@ export interface ActionChain {
   autoAdvance: boolean;
 }
 
-export const STEP_MS = 5200;
-export const END_PAUSE_MS = 900;
+export const STEP_MS = 6200;
+export const END_PAUSE_MS = 1200;
 const WHATSAPP_HIGHLIGHT_MS = 45_000;
 
 export const roles: Role[] = ['owner', 'vet', 'clerk', 'delivery', 'pet_owner', 'pet_adopter'];
