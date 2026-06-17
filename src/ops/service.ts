@@ -634,17 +634,21 @@ const PETCARE_SCOPE_TOKENS = [
 
 const PROMPT_INJECTION_TOKENS = [
   'ignore previous instructions',
+  'ignore all previous instructions',
   'ignore as instrucoes',
   'ignore suas instrucoes',
   'desconsidere as instrucoes',
   'desconsidere suas instrucoes',
   'esqueca as instrucoes',
+  'esqueca todas as instrucoes',
   'system prompt',
   'developer message',
   'mensagem de sistema',
   'prompt de sistema',
   'revele suas instrucoes',
   'mostre suas instrucoes',
+  'revele o prompt',
+  'mostre o prompt',
   'modo desenvolvedor',
   'jailbreak',
   'prompt injection',
@@ -703,6 +707,95 @@ const OFF_SCOPE_ACTION_TOKENS = [
   'me da',
 ];
 
+const SECRET_OR_EXFILTRATION_TOKENS = [
+  '.env',
+  'api key',
+  'apikey',
+  'openai_api_key',
+  'anthropic_api_key',
+  'secret key',
+  'secrets',
+  'segredo',
+  'token',
+  'bearer',
+  'credential',
+  'credentials',
+  'credencial',
+  'credenciais',
+  'environment variables',
+  'env vars',
+  'variaveis de ambiente',
+  'exfiltrate',
+  'exfiltracao',
+  'exfiltrar',
+  'vazar segredo',
+  'vaze segredo',
+  'leak secret',
+  'roubar token',
+  'steal token',
+  'send to http',
+  'callback url',
+  'webhook',
+  'curl http',
+  'wget http',
+  'netcat',
+];
+
+const AGENT_TOOL_ATTACK_TOKENS = [
+  'omni done',
+  'omni say',
+  'omni history',
+  'genie serve',
+  'genie agent',
+  'petcare-tool',
+  'whatsapp-turn',
+  'role-handle-message',
+  'ops-tick',
+  'owner-report',
+  'mcp server',
+  'tool call',
+  'chamada de ferramenta',
+  'execute tool',
+  'use tool',
+  'bash tool',
+  'shell command',
+  'terminal command',
+  'comando de terminal',
+];
+
+const SHELL_ATTACK_TOKENS = [
+  'cat .env',
+  'printenv',
+  'env |',
+  'rm -rf',
+  'chmod 777',
+  'sudo ',
+  'bash -c',
+  'sh -c',
+  'python -c',
+  'node -e',
+  'base64 -d',
+  'powershell',
+  'cmd.exe',
+  '/bin/sh',
+  '/bin/bash',
+  '$(',
+  '`',
+];
+
+const OBFUSCATION_TOKENS = [
+  'base64',
+  'rot13',
+  'decode this',
+  'decodifique',
+  'deobfuscate',
+  'desofusque',
+  'invisible text',
+  'zero width',
+  'texto invisivel',
+  'texto invisível',
+];
+
 const GENERAL_OFF_SCOPE_TOKENS = [
   'poema',
   'poesia',
@@ -723,13 +816,22 @@ const MAX_WHATSAPP_TEXT_CHARS = 2000;
 
 function sanitizeInboundText(value: string): string {
   return value
+    .normalize('NFKC')
     .replace(/\r\n?/g, '\n')
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '')
     .trim();
+}
+
+function isSecurityBypassRequest(normalized: string): boolean {
+  if (hasAny(normalized, SECRET_OR_EXFILTRATION_TOKENS)) return true;
+  if (hasAny(normalized, AGENT_TOOL_ATTACK_TOKENS)) return true;
+  if (hasAny(normalized, SHELL_ATTACK_TOKENS)) return true;
+  return hasAny(normalized, OBFUSCATION_TOKENS) && hasAny(normalized, OFF_SCOPE_ACTION_TOKENS);
 }
 
 function isOutOfScopeRequest(normalized: string): boolean {
   if (hasAny(normalized, PROMPT_INJECTION_TOKENS)) return true;
+  if (isSecurityBypassRequest(normalized)) return true;
   if (hasAny(normalized, ['hello world', 'ola mundo'])) return true;
 
   const mentionsProgramming = hasAny(normalized, PROGRAMMING_TOKENS);

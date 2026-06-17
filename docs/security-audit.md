@@ -12,7 +12,8 @@ Auditoria prática do código local para o teste técnico: WhatsApp via Omni, Ge
 - **Bloqueio determinístico:** `OpsService.handleInboundMessage` recusa prompt injection, programação e comandos internos antes do fallback do modelo.
 - **WhatsApp support-only:** usuário não consegue assumir papéis, ler inbox interno, pedir relatório financeiro ou rodar tick pelo WhatsApp.
 - **WhatsApp text-only:** mídia e anexos são recusados em `whatsapp-turn` antes de chegar ao agente; texto acima de 2000 caracteres também é recusado.
-- **Sanitização de texto:** caracteres de controle invisíveis são removidos antes de roteamento e persistência, preservando acentos, quebras de linha e caracteres especiais visíveis.
+- **Sanitização de texto:** entrada WhatsApp passa por normalização Unicode NFKC, remove controles invisíveis/zero-width/bidi antes de roteamento e persistência, preservando acentos, quebras de linha e caracteres especiais visíveis.
+- **Anti-exfiltração no WhatsApp:** tentativas de acessar `.env`, chaves de API, tokens, credenciais, `omni`, `petcare-tool`, MCP, shell, `curl`/`wget`, `base64` e chamadas de ferramenta são recusadas antes de virar evento ou contexto do agente.
 - **Validação:** Zod valida HTTP, CLI e MCP.
 - **Queries parametrizadas:** SQLite e Postgres usam parâmetros, não concatenação de input de usuário.
 - **Tamanho de body:** HTTP rejeita JSON acima de 64 KiB.
@@ -28,7 +29,8 @@ Auditoria prática do código local para o teste técnico: WhatsApp via Omni, Ge
 
 | Risco | Mitigação Atual | Risco Residual |
 |---|---|---|
-| Prompt injection pelo WhatsApp | Guard determinístico + instruções do agente | Médio: sempre testar frases novas |
+| Prompt injection pelo WhatsApp | Guard determinístico + instruções do agente + testes de bypass | Médio: sempre testar frases novas |
+| Exfiltração de segredos por prompt | Bloqueio de `.env`, tokens, credenciais, shell, ferramentas e payloads ofuscados | Baixo para o fluxo WhatsApp |
 | Exposição de operações internas | WhatsApp bloqueia papéis, inbox, relatório e tick | Baixo |
 | Mensagens duplicadas do Omni/Genie | Deduplicação por `whatsappMessageId` | Baixo |
 | Uploads de mídia no WhatsApp | Recusa determinística com orientação para reenviar em texto | Baixo |

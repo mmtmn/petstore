@@ -18,6 +18,7 @@ Ele usa:
 - Atendimento natural via WhatsApp para produtos, reservas, adoção e triagem veterinária.
 - WhatsApp é somente atendimento ao cliente; papéis internos ficam no dashboard/CLI.
 - WhatsApp aceita somente texto por enquanto; imagens, vídeos, áudios, figurinhas, documentos e textos acima de 2000 caracteres são recusados antes do agente.
+- A entrada WhatsApp bloqueia prompt injection, comandos de ferramenta, shell, `.env`, tokens, credenciais e payloads Unicode invisíveis/ofuscados antes do agente.
 - A simulação roda sozinha de forma determinística e salva tudo no Postgres.
 - Mensagens do WhatsApp alteram a simulação: pedido de produto, consulta, adoção etc.
 - Dashboard em `http://localhost:3000` mostra loja, funcionários, clientes, animais e eventos.
