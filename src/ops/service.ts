@@ -1192,7 +1192,7 @@ function formatSupportOnlyReply(): string {
 }
 
 function formatInvalidTextReply(): string {
-  return 'Não consegui ler texto útil nessa mensagem. Por enquanto, envie sua solicitação em texto simples.';
+  return 'Recebi sua mensagem, mas não consegui ler texto útil nela. Por enquanto, envie sua solicitação em texto simples.';
 }
 
 function formatTextTooLongReply(): string {

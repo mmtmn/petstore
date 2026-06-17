@@ -45,8 +45,20 @@ interface OmniMessage {
 
 const TEXT_ONLY_REPLY = [
   '[Assistente]',
-  'Por enquanto, este atendimento aceita apenas mensagens de texto.',
-  'Não consigo processar imagens, vídeos, áudios, figurinhas ou documentos. Descreva sua solicitação em texto, por favor.',
+  'Recebi sua mensagem, mas por enquanto este atendimento aceita apenas texto simples.',
+  'Não consigo processar imagens, vídeos, áudios, figurinhas, documentos ou mensagens sem texto legível. Descreva sua solicitação em texto, por favor.',
+].join('\n');
+
+const UNREADABLE_MESSAGE_REPLY = [
+  '[Assistente]',
+  'Recebi uma atualização do WhatsApp, mas não consegui identificar uma mensagem de texto para atendimento.',
+  'Por favor, envie novamente sua solicitação em texto simples. Posso ajudar com produtos, reservas, adoção e consultas veterinárias.',
+].join('\n');
+
+const TEMPORARY_ERROR_REPLY = [
+  '[Assistente]',
+  'Recebi sua mensagem, mas tive uma instabilidade ao processar o atendimento agora.',
+  'Por favor, tente novamente em alguns instantes. Se for urgente para o animal, procure atendimento veterinário presencial.',
 ].join('\n');
 
 function parseFlags(argv: string[]): Flags {
@@ -56,7 +68,7 @@ function parseFlags(argv: string[]): Flags {
     if (!token?.startsWith('--')) continue;
     const name = token.slice(2);
     const next = argv[i + 1];
-    const value = next && !next.startsWith('--') ? next : 'true';
+    const value = next !== undefined && !next.startsWith('--') ? next : 'true';
     if (value !== 'true') i += 1;
     const current = flags.get(name) ?? [];
     current.push(value);
@@ -200,7 +212,30 @@ async function main(): Promise<void> {
   }
 
   if (!inbound) {
-    console.log(JSON.stringify({ ok: true, handled: false, reason: 'no inbound text message', where }, null, 2));
+    let sent = false;
+    if (!dryRun && instanceId && chatUuid) {
+      run('omni', ['done', '--instance', instanceId, '--chat', chatUuid, UNREADABLE_MESSAGE_REPLY]);
+      sent = true;
+    }
+    console.log(
+      JSON.stringify(
+        {
+          ok: true,
+          handled: sent || dryRun,
+          sent,
+          action: 'unreadable_message',
+          reply: UNREADABLE_MESSAGE_REPLY,
+          reason: 'no_inbound_message',
+          where,
+          inbound: {
+            chatUuid,
+            instanceId,
+          },
+        },
+        null,
+        2,
+      ),
+    );
     return;
   }
 
@@ -285,6 +320,33 @@ async function main(): Promise<void> {
         2,
       ),
     );
+  } catch (error) {
+    let sent = false;
+    if (!dryRun && instanceId && chatUuid) {
+      run('omni', ['done', '--instance', instanceId, '--chat', chatUuid, TEMPORARY_ERROR_REPLY]);
+      sent = true;
+    }
+    console.log(
+      JSON.stringify(
+        {
+          ok: false,
+          handled: sent || dryRun,
+          sent,
+          action: 'temporary_error',
+          reply: TEMPORARY_ERROR_REPLY,
+          error: error instanceof Error ? error.message : String(error),
+          inbound: {
+            id: inbound.id,
+            chatId: opsChatId,
+            chatUuid,
+            instanceId,
+          },
+        },
+        null,
+        2,
+      ),
+    );
+    if (!sent && !dryRun) process.exitCode = 1;
   } finally {
     await service.close();
   }

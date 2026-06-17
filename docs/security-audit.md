@@ -11,7 +11,7 @@ Auditoria prática do código local para o teste técnico: WhatsApp via Omni, Ge
 - **Escopo do agente:** `AGENTS.md` restringe o agente ao atendimento PetCare.
 - **Bloqueio determinístico:** `OpsService.handleInboundMessage` recusa prompt injection, programação e comandos internos antes do fallback do modelo.
 - **WhatsApp support-only:** usuário não consegue assumir papéis, ler inbox interno, pedir relatório financeiro ou rodar tick pelo WhatsApp.
-- **WhatsApp text-only:** mídia e anexos são recusados em `whatsapp-turn` antes de chegar ao agente; texto acima de 2000 caracteres também é recusado.
+- **WhatsApp text-only:** mídia, anexos e mensagens sem texto legível são recusados em `whatsapp-turn` com resposta ao cliente antes de chegar ao agente; texto acima de 2000 caracteres também é recusado.
 - **Sanitização de texto:** entrada WhatsApp passa por normalização Unicode NFKC, remove controles invisíveis/zero-width/bidi antes de roteamento e persistência, preservando acentos, quebras de linha e caracteres especiais visíveis.
 - **Anti-exfiltração no WhatsApp:** tentativas de acessar `.env`, chaves de API, tokens, credenciais, `omni`, `petcare-tool`, MCP, shell, `curl`/`wget`, `base64` e chamadas de ferramenta são recusadas antes de virar evento ou contexto do agente.
 - **Validação:** Zod valida HTTP, CLI e MCP.
@@ -34,6 +34,7 @@ Auditoria prática do código local para o teste técnico: WhatsApp via Omni, Ge
 | Exposição de operações internas | WhatsApp bloqueia papéis, inbox, relatório e tick | Baixo |
 | Mensagens duplicadas do Omni/Genie | Deduplicação por `whatsappMessageId` | Baixo |
 | Uploads de mídia no WhatsApp | Recusa determinística com orientação para reenviar em texto | Baixo |
+| Mensagens inválidas sem resposta | Fallback profissional para mídia, texto ausente, texto inválido, texto longo e falha temporária | Baixo |
 | Mensagens muito longas | Limite de 2000 caracteres antes de acionar ferramentas/modelo | Baixo |
 | Entrada HTTP inválida | Zod + 4xx + limite de body | Baixo |
 | Vazamento de segredos | `.env` fora do git e README orienta não commitar | Médio se operador colar chave em logs |

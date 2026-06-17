@@ -331,6 +331,27 @@ describe('ops roles', () => {
     expect(store.messages).toHaveLength(0);
   });
 
+  test('rejects WhatsApp text that becomes empty after sanitization with a clear reply', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store);
+
+    const reply = await service.handleInboundMessage('\u200B\u202E', {
+      chatId: 'client@chat',
+      instanceId: 'inst',
+      displayName: 'Cliente',
+      messageId: 'wa-empty-after-sanitize',
+    });
+
+    expect(reply.handled).toBe(true);
+    expect(reply.action).toBe('invalid_text');
+    expect(reply.reply.startsWith('[Assistente]')).toBe(true);
+    expect(reply.reply).toContain('Recebi sua mensagem');
+    expect(reply.reply).toContain('texto simples');
+    expect(reply.simulationEvent).toBeUndefined();
+    expect(store.events).toHaveLength(0);
+    expect(store.messages).toHaveLength(0);
+  });
+
   test('sanitizes control characters while preserving special text input', async () => {
     const store = new MemoryOpsStore();
     const service = new OpsService(store);
