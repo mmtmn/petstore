@@ -369,4 +369,4 @@ Problemas comuns:
 - Persona do agente: `agents/petcare-concierge/AGENTS.md`
 - Diagrama da arquitetura: `docs/architecture.svg`
 
-Made with ❤️ by mmtmn
+<p align="center">Made with ❤️ by mmtmn</p>
