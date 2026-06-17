@@ -70,6 +70,7 @@ interface ActionStep {
 
 interface ActionChain {
   key: string;
+  storageKey: string;
   label: string;
   steps: ActionStep[];
   totalMs: number;
@@ -83,6 +84,7 @@ const WORLD_HEIGHT = 540;
 const STEP_MS = 5200;
 const END_PAUSE_MS = 900;
 const TAU = Math.PI * 2;
+const CHAIN_START_STORAGE_KEY = 'petcare.sim.chainStart.v1';
 
 const roles: Role[] = ['owner', 'vet', 'clerk', 'delivery', 'pet_owner', 'pet_adopter'];
 
@@ -284,7 +286,7 @@ function chainTitle(event: EventItem): string {
 
 function buildActionChain(state: SimState | null): ActionChain {
   if (!state?.events.length) {
-    return { key: 'empty', label: 'aguardando eventos', steps: [], totalMs: STEP_MS, autoAdvance: false };
+    return { key: 'empty', storageKey: 'empty', label: 'aguardando eventos', steps: [], totalMs: STEP_MS, autoAdvance: false };
   }
 
   const recentWhatsAppEvent = state.events.find((event) => {
@@ -309,13 +311,52 @@ function buildActionChain(state: SimState | null): ActionChain {
     .sort((left, right) => eventSequence(left.event) - eventSequence(right.event));
 
   const key = latestTick ?? `event-${latest.id}`;
+  const storageKey = `${key}:${steps.map((step) => step.id).join(':')}`;
   return {
     key,
+    storageKey,
     label: latestTick ?? eventTickLabel(latest),
     steps,
     totalMs: Math.max(1, steps.length) * STEP_MS + END_PAUSE_MS,
     autoAdvance: steps.every((step) => step.event.kind !== 'player_action'),
   };
+}
+
+function chainCreatedAtEpoch(chain: ActionChain): number | null {
+  const epochs = chain.steps
+    .map((step) => Date.parse(step.event.createdAt))
+    .filter((epoch) => Number.isFinite(epoch));
+  if (epochs.length === 0) return null;
+  return Math.min(...epochs);
+}
+
+function readStoredChainStart(storageKey: string): number | null {
+  try {
+    const raw = window.localStorage.getItem(CHAIN_START_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { storageKey?: unknown; startedAtEpoch?: unknown };
+    if (parsed.storageKey !== storageKey || typeof parsed.startedAtEpoch !== 'number') return null;
+    return Number.isFinite(parsed.startedAtEpoch) ? parsed.startedAtEpoch : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredChainStart(storageKey: string, startedAtEpoch: number): void {
+  try {
+    window.localStorage.setItem(CHAIN_START_STORAGE_KEY, JSON.stringify({ storageKey, startedAtEpoch }));
+  } catch {
+    // localStorage may be unavailable in private modes; the event timestamp fallback still works.
+  }
+}
+
+function chainStartedAtPerformance(chain: ActionChain, now: number): number {
+  const nowEpoch = Date.now();
+  const fallbackEpoch = chainCreatedAtEpoch(chain) ?? nowEpoch;
+  const storedEpoch = readStoredChainStart(chain.storageKey);
+  const startedAtEpoch = storedEpoch ?? fallbackEpoch;
+  writeStoredChainStart(chain.storageKey, startedAtEpoch);
+  return now - Math.max(0, nowEpoch - startedAtEpoch);
 }
 
 function actorsForState(state: SimState | null): Actor[] {
@@ -1131,14 +1172,14 @@ export function SimulationCanvas({
       setupCanvas(canvas, context);
 
       const chain = buildActionChain(stateRef.current);
-      if (chain.key !== chainRef.current.key) {
-        chainRef.current = { key: chain.key, startedAt: now, completedKey: null };
+      if (chain.storageKey !== chainRef.current.key) {
+        chainRef.current = { key: chain.storageKey, startedAt: chainStartedAtPerformance(chain, now), completedKey: null };
       }
       const elapsed = now - chainRef.current.startedAt;
       const result = drawScene(context, stateRef.current, positionsRef.current, chain, elapsed, now);
 
-      if (result.done && chain.autoAdvance && chain.steps.length > 0 && chainRef.current.completedKey !== chain.key) {
-        chainRef.current.completedKey = chain.key;
+      if (result.done && chain.autoAdvance && chain.steps.length > 0 && chainRef.current.completedKey !== chain.storageKey) {
+        chainRef.current.completedKey = chain.storageKey;
         window.setTimeout(() => completeRef.current?.(chain.key), 0);
       }
 
