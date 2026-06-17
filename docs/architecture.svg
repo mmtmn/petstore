@@ -100,8 +100,8 @@
   <text class="card-text" x="956" y="476">Next.js canvas 2D</text>
   <text class="card-text" x="956" y="498">Nginx/TLS em prod</text>
 
-  <path class="arrow" d="M829 256 L829 314 L198 314 L198 344 L48 344 L48 382 L198 382 L198 394"/>
-  <text class="tiny" x="440" y="329">primeira ação do agente antes de responder</text>
+  <path class="arrow" d="M829 256 L829 314 L48 314 L48 457 L72 457"/>
+  <text class="tiny" x="440" y="308">primeira ação do agente antes de responder</text>
   <path class="arrow" d="M324 457 L366 457"/>
   <path class="arrow" d="M618 457 L660 457"/>
   <path class="arrow" d="M886 457 L928 457"/>
