@@ -107,8 +107,8 @@ const roleHome: Record<Role, Point> = {
 const zones = {
   outsideLeft: { x: 56, y: 432 },
   truckApproach: { x: 118, y: 462 },
-  dockOutside: { x: 116, y: 390 },
-  dockInside: { x: 488, y: 382 },
+  curbside: { x: 486, y: 432 },
+  receiving: { x: 548, y: 382 },
   entrance: { x: 500, y: 430 },
   lobby: { x: 502, y: 334 },
   ownerDesk: { x: 286, y: 220 },
@@ -441,7 +441,6 @@ function drawMap(context: CanvasRenderingContext2D, now: number, clock: SimClock
 
   drawPixelRect(context, 0, 426, WORLD_WIDTH, 76, '#676d75');
   context.fillStyle = '#d9d1bd';
-  context.fillRect(60, 398, 112, 28);
   context.fillRect(470, 426, 60, 54);
   context.fillStyle = '#f5f1df';
   for (let x = 14; x < WORLD_WIDTH; x += 60) {
@@ -473,15 +472,6 @@ function drawMap(context: CanvasRenderingContext2D, now: number, clock: SimClock
   drawRoom(context, 466, 106, 216, 186, '#6c9dcc', 'Clínica');
   drawRoom(context, 704, 106, 150, 186, '#9c77bd', 'Adoção');
   drawRoom(context, 466, 312, 388, 92, '#b7a56e', 'Estoque');
-
-  context.fillStyle = '#9a9f93';
-  context.fillRect(64, 352, 108, 46);
-  context.strokeStyle = '#202733';
-  context.lineWidth = 4;
-  context.strokeRect(64, 352, 108, 46);
-  context.fillStyle = '#f2c057';
-  for (let x = 76; x < 160; x += 24) context.fillRect(x, 372, 14, 6);
-  drawTinyLabel(context, 'Doca', 88, 328, 54);
 
   drawPixelRect(context, 470, 386, 60, 42, closed ? '#9b8d76' : '#d9e4ee');
   context.fillStyle = closed ? '#6f747b' : '#8ecae6';
@@ -612,14 +602,14 @@ function roleTarget(role: Role, step: ActionStep | null, progress: number, now: 
     if (role === 'delivery') {
       if (step.kind === 'owner_reorder') return { x: -80, y: 462 };
       if (progress < 0.35) return truckPosition(step, progress);
-      if (progress < 0.55) return mixPoint(zones.truckApproach, zones.dockOutside, (progress - 0.35) / 0.2);
-      if (progress < 0.76) return mixPoint(zones.dockOutside, zones.stock, (progress - 0.55) / 0.21);
+      if (progress < 0.52) return mixPoint(zones.truckApproach, zones.curbside, (progress - 0.35) / 0.17);
+      if (progress < 0.76) return mixPoint(zones.curbside, zones.stock, (progress - 0.52) / 0.24);
       if (progress < 0.88) return mixPoint(zones.stock, zones.truckApproach, (progress - 0.76) / 0.12);
       return truckPosition(step, progress);
     }
     if (role === 'owner') {
       if (step.kind === 'owner_reorder') return mixPoint(zones.ownerDesk, zones.stock, progress);
-      return progress < 0.48 ? idlePoint(zones.ownerDesk, role, now) : mixPoint(zones.ownerDesk, zones.dockInside, (progress - 0.48) / 0.52);
+      return progress < 0.48 ? idlePoint(zones.ownerDesk, role, now) : mixPoint(zones.ownerDesk, zones.receiving, (progress - 0.48) / 0.52);
     }
     if (role === 'clerk') {
       if (step.kind === 'owner_reorder') return idlePoint(zones.stock, role, now);
