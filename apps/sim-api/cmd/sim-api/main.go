@@ -154,8 +154,9 @@ func loadConfig() config {
 		root = value
 	}
 	port := getenv("PETSTORE_SIM_API_PORT", "8790")
+	host := getenv("PETSTORE_SIM_API_HOST", "127.0.0.1")
 	return config{
-		Addr:       ":" + port,
+		Addr:       host + ":" + port,
 		Database:   postgresURL(getenv("PETCARE_POSTGRES_URL", "postgres://petstore:petstore@localhost:5432/petstore")),
 		RepoRoot:   root,
 		CorsOrigin: getenv("PETSTORE_SIM_API_CORS_ORIGIN", "http://localhost:3000"),
