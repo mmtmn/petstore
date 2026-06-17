@@ -57,12 +57,24 @@ O WhatsApp permite:
 
 ## Genie E Omni
 
+Veja o guia completo em [genie-omni-deep-dive.md](genie-omni-deep-dive.md).
+
+Responsabilidades:
+
+- **Omni:** mantém instâncias de canal, chats, mensagens, histórico, providers, automações, API local e eventos NATS. Neste projeto, a instância é `whatsapp-baileys`.
+- **Baileys:** conecta o WhatsApp pelo protocolo do WhatsApp Web, via QR code ou código de pareamento.
+- **Genie:** registra o diretório do agente, carrega o `AGENTS.md`, inicia/retoma sessões e executa o provider `codex`.
+- **Genie Omni Bridge:** assina `omni.message.>`, acompanha `omni.turn.*`, mantém sessão por `agentName:chatId`, emite heartbeat e publica respostas em `omni.reply.{instanceId}.{chatId}`.
+- **PetCare:** fornece ferramentas reais para estoque, adoção, consulta, reserva, simulação e persistência.
+
+Regras locais:
+
 - O agente sempre chama `./whatsapp-turn` primeiro em turnos do Omni.
 - Se `./whatsapp-turn` retorna `handled: true`, o turno já foi encerrado com `omni done`.
 - Se retorna `handled: false`, o agente continua apenas para atendimento PetCare e deve enviar exatamente uma resposta final.
 - O agente não deve chamar comandos internos de papel em turnos de WhatsApp.
 - `scripts/register-agent.sh` registra o agente no Genie com provider `codex` neste ambiente.
-- `scripts/wire-omni.sh` conecta a instância Omni ao agente e mantém a ponte por NATS.
+- `scripts/wire-omni.sh` usa `omni connect <instance-id> petcare-concierge` para criar/reutilizar o provider `nats-genie` e ligar a instância ao agente.
 - `scripts/install-wizard.sh` automatiza setup local e start de Postgres, daemon, API e dashboard.
 
 ## Erros E Resiliência

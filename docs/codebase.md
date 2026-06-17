@@ -15,15 +15,19 @@ O código é dividido por responsabilidade para manter o agente testável sem de
 - `apps/sim-api/`: backend Go que lê Postgres e expõe estado para o dashboard.
 - `apps/sim-web/`: dashboard Next.js com canvas 2D da simulação.
 - `tests/`: testes unitários e de integração em Bun.
-- `docs/`: arquitetura, auditoria, literatura e estratégia de teste.
+- `docs/`: arquitetura, deep dive Genie/Omni, auditoria, literatura e estratégia de teste.
 
 ## Agente Genie
 
 - `AGENTS.md` define escopo, segurança e ordem obrigatória de ferramentas.
 - `whatsapp-turn` chama `src/ops/whatsapp-turn.ts`.
 - `petcare-tool` chama `src/cli.ts`.
+- `scripts/register-agent.sh` registra o diretório `agents/petcare-concierge` no Genie.
+- `scripts/wire-omni.sh` usa `omni connect` para ligar a instância WhatsApp ao provider `nats-genie`.
 
 Regra principal: em todo turno vindo do Omni, o agente chama `./whatsapp-turn` primeiro. Isso evita que o modelo responda comandos internos, prompt injection ou mensagens fora de escopo antes do roteador determinístico.
+
+Para entender o fluxo completo entre WhatsApp, Omni, NATS, Genie e Codex, leia [genie-omni-deep-dive.md](genie-omni-deep-dive.md).
 
 ## Domínio PetCare
 

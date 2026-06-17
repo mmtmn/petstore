@@ -27,6 +27,8 @@ Ele usa:
 
 ![Arquitetura PetCare WhatsApp Agent](docs/architecture.svg)
 
+Leia também o guia detalhado [Deep Dive: Genie, Omni E WhatsApp](docs/genie-omni-deep-dive.md). Ele explica canais, instâncias, provider `nats-genie`, NATS, bridge do Genie, turnos, comandos e troubleshooting para quem nunca usou essas ferramentas.
+
 Fluxo resumido:
 
 1. Cliente envia mensagem para o número pareado no WhatsApp.
@@ -201,6 +203,12 @@ cd apps/sim-api && go test ./... && cd ../..
 
 ## Rodando Com WhatsApp, Omni E Genie
 
+Resumo dos papéis:
+
+- **Omni** mantém a conexão WhatsApp/Baileys, chats, histórico, NATS e entrega final da resposta.
+- **Genie** registra e executa o agente `petcare-concierge` com provider `codex`, mantendo uma sessão por chat.
+- **PetCare** fornece as ferramentas reais de domínio e a simulação persistida.
+
 Instale/verifique Omni e Genie:
 
 ```bash
@@ -277,6 +285,7 @@ bun run petcare -- ops-whatsapp-interaction --message "quero comprar areia para 
 - Auditoria estrita para HIGH/CRITICAL no Trivy: `bun run security:scan:strict`
 - Dependabot semanal configurado em `.github/dependabot.yml`
 - Mapa do código: [docs/codebase.md](docs/codebase.md)
+- Deep dive Genie/Omni: [docs/genie-omni-deep-dive.md](docs/genie-omni-deep-dive.md)
 - Auditoria de segurança e riscos: [docs/security-audit.md](docs/security-audit.md)
 - Estratégia de testes: [docs/testing.md](docs/testing.md)
 - Decisões de arquitetura: [docs/architecture.md](docs/architecture.md)
