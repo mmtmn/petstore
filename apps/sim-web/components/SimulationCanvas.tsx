@@ -105,29 +105,36 @@ const roleLabels: Record<Role, string> = {
 };
 
 const roleHome: Record<Role, Point> = {
-  owner: { x: 286, y: 220 },
-  vet: { x: 604, y: 230 },
-  clerk: { x: 318, y: 366 },
+  owner: { x: 346, y: 222 },
+  vet: { x: 604, y: 286 },
+  clerk: { x: 330, y: 400 },
   delivery: { x: 118, y: 424 },
   pet_owner: { x: 1010, y: 430 },
   pet_adopter: { x: 1010, y: 318 },
 };
 
 const zones = {
-  outsideLeft: { x: 56, y: 432 },
+  outsideLeft: { x: 56, y: 462 },
+  roadToDoor: { x: 500, y: 462 },
+  roadRight: { x: 900, y: 430 },
   truckApproach: { x: 118, y: 462 },
   curbside: { x: 486, y: 432 },
-  receiving: { x: 548, y: 382 },
+  receiving: { x: 548, y: 386 },
   entrance: { x: 500, y: 430 },
-  lobby: { x: 502, y: 334 },
-  ownerDesk: { x: 286, y: 220 },
-  counter: { x: 318, y: 366 },
-  retailShelf: { x: 402, y: 354 },
-  stock: { x: 718, y: 360 },
-  clinicDoor: { x: 538, y: 308 },
-  examTable: { x: 604, y: 230 },
-  adoptionDesk: { x: 758, y: 184 },
-  adoptionPen: { x: 790, y: 258 },
+  lobby: { x: 502, y: 386 },
+  centralHall: { x: 502, y: 318 },
+  shopAisle: { x: 386, y: 404 },
+  officeDoor: { x: 392, y: 252 },
+  ownerDesk: { x: 346, y: 222 },
+  counter: { x: 330, y: 400 },
+  retailShelf: { x: 416, y: 398 },
+  stockAisle: { x: 620, y: 386 },
+  stock: { x: 654, y: 386 },
+  clinicDoor: { x: 532, y: 306 },
+  examTable: { x: 604, y: 286 },
+  adoptionDoor: { x: 858, y: 306 },
+  adoptionDesk: { x: 760, y: 198 },
+  adoptionPen: { x: 790, y: 284 },
   exitRight: { x: 1010, y: 430 },
 };
 
@@ -181,6 +188,43 @@ function lerp(start: number, end: number, amount: number): number {
 function mixPoint(start: Point, end: Point, amount: number): Point {
   const next = smooth(amount);
   return { x: lerp(start.x, end.x, next), y: lerp(start.y, end.y, next) };
+}
+
+function walkRoute(points: Point[], amount: number): Point {
+  if (points.length === 0) return { x: 0, y: 0 };
+  if (points.length === 1) return points[0]!;
+
+  const distances = points.slice(1).map((point, index) => {
+    const previous = points[index]!;
+    return Math.max(1, Math.hypot(point.x - previous.x, point.y - previous.y));
+  });
+  const total = distances.reduce((sum, distance) => sum + distance, 0);
+  let traveled = clamp(amount, 0, 1) * total;
+
+  for (let index = 0; index < distances.length; index += 1) {
+    const distance = distances[index]!;
+    if (traveled <= distance) return mixPoint(points[index]!, points[index + 1]!, traveled / distance);
+    traveled -= distance;
+  }
+
+  return points[points.length - 1]!;
+}
+
+function reverseRoute(points: Point[]): Point[] {
+  return [...points].reverse();
+}
+
+function routeFromRightToEntrance(): Point[] {
+  return [zones.exitRight, zones.roadRight, zones.entrance];
+}
+
+function routeFromHomeToLobby(role: Role, destination: Point): Point[] {
+  if (role === 'owner') return [roleHome.owner, zones.officeDoor, zones.centralHall, destination];
+  if (role === 'vet') return [roleHome.vet, zones.clinicDoor, zones.centralHall, destination];
+  if (role === 'clerk') return [roleHome.clerk, zones.shopAisle, zones.lobby, destination];
+  if (role === 'delivery') return [zones.truckApproach, zones.curbside, zones.entrance, zones.lobby, destination];
+  if (role === 'pet_adopter') return [zones.exitRight, zones.adoptionDoor, zones.centralHall, destination];
+  return [zones.exitRight, zones.roadRight, zones.entrance, zones.lobby, destination];
 }
 
 function labelBox(x: number, y: number, width: number, height: number): { x: number; y: number; width: number; height: number } {
@@ -674,13 +718,13 @@ function roleTarget(role: Role, step: ActionStep | null, progress: number, now: 
     const home =
       role === 'pet_owner' || role === 'pet_adopter' ? { x: 1000, y: roleHome[role].y } : role === 'delivery' ? { x: -90, y: 462 } : { x: 52, y: 462 };
     if (step.kind === 'owner_arrival') {
-      if (role === 'owner') return mixPoint({ x: 52, y: 462 }, zones.ownerDesk, progress);
+      if (role === 'owner') return walkRoute([zones.outsideLeft, zones.roadToDoor, zones.entrance, zones.lobby, zones.centralHall, zones.officeDoor, zones.ownerDesk], progress);
       return home;
     }
     if (step.kind === 'staff_arrival') {
       if (role === 'owner') return idlePoint(zones.ownerDesk, role, now);
-      if (role === 'vet') return mixPoint({ x: 52, y: 462 }, zones.examTable, progress);
-      if (role === 'clerk') return mixPoint({ x: 52, y: 462 }, zones.counter, progress);
+      if (role === 'vet') return walkRoute([zones.outsideLeft, zones.roadToDoor, zones.entrance, zones.lobby, zones.centralHall, zones.clinicDoor, zones.examTable], progress);
+      if (role === 'clerk') return walkRoute([zones.outsideLeft, zones.roadToDoor, zones.entrance, zones.lobby, zones.shopAisle, zones.counter], progress);
       return home;
     }
     if (step.kind === 'store_open') {
@@ -691,12 +735,12 @@ function roleTarget(role: Role, step: ActionStep | null, progress: number, now: 
     }
     if (step.kind === 'store_closing') {
       if (role === 'owner') return idlePoint(zones.ownerDesk, role, now);
-      if (role === 'vet') return mixPoint(zones.examTable, { x: 52, y: 462 }, progress);
-      if (role === 'clerk') return mixPoint(zones.counter, { x: 52, y: 462 }, progress);
+      if (role === 'vet') return walkRoute(reverseRoute([zones.outsideLeft, zones.roadToDoor, zones.entrance, zones.lobby, zones.centralHall, zones.clinicDoor, zones.examTable]), progress);
+      if (role === 'clerk') return walkRoute(reverseRoute([zones.outsideLeft, zones.roadToDoor, zones.entrance, zones.lobby, zones.shopAisle, zones.counter]), progress);
       return home;
     }
     if (step.kind === 'owner_departure') {
-      if (role === 'owner') return mixPoint(zones.ownerDesk, { x: 52, y: 462 }, progress);
+      if (role === 'owner') return walkRoute(reverseRoute([zones.outsideLeft, zones.roadToDoor, zones.entrance, zones.lobby, zones.centralHall, zones.officeDoor, zones.ownerDesk]), progress);
       return home;
     }
     return home;
@@ -706,18 +750,18 @@ function roleTarget(role: Role, step: ActionStep | null, progress: number, now: 
     if (role === 'delivery') {
       if (step.kind === 'owner_reorder') return { x: -80, y: 462 };
       if (progress < 0.35) return truckPosition(step, progress);
-      if (progress < 0.52) return mixPoint(zones.truckApproach, zones.curbside, (progress - 0.35) / 0.17);
-      if (progress < 0.76) return mixPoint(zones.curbside, zones.stock, (progress - 0.52) / 0.24);
-      if (progress < 0.88) return mixPoint(zones.stock, zones.truckApproach, (progress - 0.76) / 0.12);
+      if (progress < 0.52) return walkRoute([zones.truckApproach, zones.curbside], (progress - 0.35) / 0.17);
+      if (progress < 0.76) return walkRoute([zones.curbside, zones.entrance, zones.lobby, zones.receiving, zones.stock], (progress - 0.52) / 0.24);
+      if (progress < 0.88) return walkRoute(reverseRoute([zones.truckApproach, zones.curbside, zones.entrance, zones.lobby, zones.receiving, zones.stock]), (progress - 0.76) / 0.12);
       return truckPosition(step, progress);
     }
     if (role === 'owner') {
-      if (step.kind === 'owner_reorder') return mixPoint(zones.ownerDesk, zones.stock, progress);
-      return progress < 0.48 ? idlePoint(zones.ownerDesk, role, now) : mixPoint(zones.ownerDesk, zones.receiving, (progress - 0.48) / 0.52);
+      if (step.kind === 'owner_reorder') return walkRoute([zones.ownerDesk, zones.officeDoor, zones.centralHall, zones.lobby, zones.receiving, zones.stock], progress);
+      return progress < 0.48 ? idlePoint(zones.ownerDesk, role, now) : walkRoute([zones.ownerDesk, zones.officeDoor, zones.centralHall, zones.lobby, zones.receiving], (progress - 0.48) / 0.52);
     }
     if (role === 'clerk') {
       if (step.kind === 'owner_reorder') return idlePoint(zones.stock, role, now);
-      return progress < 0.42 ? idlePoint(zones.counter, role, now) : idlePoint(zones.stock, role, now);
+      return progress < 0.42 ? idlePoint(zones.counter, role, now) : walkRoute([zones.counter, zones.shopAisle, zones.lobby, zones.receiving, zones.stock], (progress - 0.42) / 0.58);
     }
     if (role === 'pet_owner' || role === 'pet_adopter') {
       return { x: 1000, y: roleHome[role].y };
@@ -730,11 +774,14 @@ function roleTarget(role: Role, step: ActionStep | null, progress: number, now: 
 
   if (step.group === 'retail_inventory') {
     if (role === 'pet_owner') {
-      if (progress < 0.34) return mixPoint(zones.exitRight, zones.entrance, progress / 0.34);
-      if (progress < 0.68) return mixPoint(zones.entrance, zones.retailShelf, (progress - 0.34) / 0.34);
-      return mixPoint(zones.retailShelf, zones.counter, (progress - 0.68) / 0.32);
+      if (progress < 0.34) return walkRoute(routeFromRightToEntrance(), progress / 0.34);
+      if (progress < 0.68) return walkRoute([zones.entrance, zones.lobby, zones.shopAisle, zones.retailShelf], (progress - 0.34) / 0.34);
+      return walkRoute([zones.retailShelf, zones.shopAisle, zones.counter], (progress - 0.68) / 0.32);
     }
-    if (role === 'clerk') return progress < 0.55 ? idlePoint(zones.retailShelf, role, now) : idlePoint(zones.counter, role, now);
+    if (role === 'clerk') {
+      if (progress < 0.55) return walkRoute([zones.counter, zones.shopAisle, zones.retailShelf], progress / 0.55);
+      return walkRoute([zones.retailShelf, zones.shopAisle, zones.counter], (progress - 0.55) / 0.45);
+    }
     if (role === 'owner') return idlePoint(zones.ownerDesk, role, now);
     if (role === 'vet') return idlePoint(zones.examTable, role, now);
     if (role === 'pet_adopter') return { x: 1000, y: roleHome[role].y };
@@ -744,11 +791,11 @@ function roleTarget(role: Role, step: ActionStep | null, progress: number, now: 
 
   if (step.group === 'clinic') {
     if (role === 'pet_owner') {
-      if (progress < 0.22) return mixPoint(zones.exitRight, zones.entrance, progress / 0.22);
-      if (progress < 0.54) return mixPoint(zones.entrance, zones.clinicDoor, (progress - 0.22) / 0.32);
-      return mixPoint(zones.clinicDoor, zones.examTable, (progress - 0.54) / 0.46);
+      if (progress < 0.22) return walkRoute(routeFromRightToEntrance(), progress / 0.22);
+      if (progress < 0.54) return walkRoute([zones.entrance, zones.lobby, zones.centralHall, zones.clinicDoor], (progress - 0.22) / 0.32);
+      return walkRoute([zones.clinicDoor, zones.examTable], (progress - 0.54) / 0.46);
     }
-    if (role === 'vet') return progress < 0.3 ? idlePoint(zones.examTable, role, now) : mixPoint(zones.examTable, { x: 586, y: 246 }, (progress - 0.3) / 0.7);
+    if (role === 'vet') return progress < 0.3 ? idlePoint(zones.examTable, role, now) : walkRoute([zones.examTable, { x: 640, y: 286 }], (progress - 0.3) / 0.7);
     if (role === 'owner') return idlePoint(zones.ownerDesk, role, now);
     if (role === 'clerk') return idlePoint(zones.counter, role, now);
     if (role === 'pet_adopter') return { x: 1000, y: roleHome[role].y };
@@ -758,11 +805,11 @@ function roleTarget(role: Role, step: ActionStep | null, progress: number, now: 
 
   if (step.group === 'adoption') {
     if (role === 'pet_adopter') {
-      if (progress < 0.42) return mixPoint(zones.exitRight, zones.adoptionDesk, progress / 0.42);
-      return mixPoint(zones.adoptionDesk, zones.adoptionPen, (progress - 0.42) / 0.58);
+      if (progress < 0.42) return walkRoute([zones.exitRight, zones.roadRight, zones.adoptionDoor, zones.adoptionDesk], progress / 0.42);
+      return walkRoute([zones.adoptionDesk, zones.adoptionDoor, zones.adoptionPen], (progress - 0.42) / 0.58);
     }
-    if (role === 'vet') return mixPoint(zones.examTable, zones.adoptionDesk, progress);
-    if (role === 'owner' && step.kind === 'adopter_rejected') return mixPoint(zones.ownerDesk, zones.adoptionDesk, progress);
+    if (role === 'vet') return walkRoute([zones.examTable, zones.clinicDoor, zones.centralHall, zones.adoptionDoor, zones.adoptionDesk], progress);
+    if (role === 'owner' && step.kind === 'adopter_rejected') return walkRoute([zones.ownerDesk, zones.officeDoor, zones.centralHall, zones.adoptionDoor, zones.adoptionDesk], progress);
     if (role === 'owner') return idlePoint(zones.ownerDesk, role, now);
     if (role === 'clerk') return idlePoint(zones.counter, role, now);
     if (role === 'pet_owner') return { x: 1000, y: roleHome[role].y };
@@ -773,8 +820,8 @@ function roleTarget(role: Role, step: ActionStep | null, progress: number, now: 
   if (step.group === 'manual') {
     const actorRole = step.actorRole ?? 'owner';
     const targetRole = step.targetRole ?? 'owner';
-    if (role === actorRole) return mixPoint(roleHome[role], { x: zones.lobby.x - 24, y: zones.lobby.y }, progress);
-    if (role === targetRole) return mixPoint(roleHome[role], { x: zones.lobby.x + 24, y: zones.lobby.y }, progress);
+    if (role === actorRole) return walkRoute(routeFromHomeToLobby(role, { x: zones.lobby.x - 26, y: zones.lobby.y }), progress);
+    if (role === targetRole) return walkRoute(routeFromHomeToLobby(role, { x: zones.lobby.x + 26, y: zones.lobby.y }), progress);
     return idlePoint(roleHome[role], role, now);
   }
 
