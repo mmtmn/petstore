@@ -929,6 +929,40 @@ function preferredTimeFromText(message: string): string | null {
   return null;
 }
 
+function isImmediateArrivalIntent(normalized: string): boolean {
+  return (
+    hasAny(normalized, [
+      'agora',
+      'ja estou indo',
+      'ja vou',
+      'estou indo',
+      'to indo',
+      'tô indo',
+      'vou buscar',
+      'vou retirar',
+      'ir buscar',
+      'passo ai',
+      'passo aí',
+      'now',
+      'right now',
+      'on my way',
+      'going now',
+      'go now',
+      'pick it up',
+      'pick up',
+    ]) &&
+    !hasAny(normalized, ['nao agora', 'não agora', 'not now', 'mais tarde', 'later'])
+  );
+}
+
+function currentStoreOpenFromEvents(events: OpsEvent[]): boolean | null {
+  const event = events.find((item) => item.metadata.storeOpen !== undefined);
+  if (!event) return null;
+  if (event.metadata.storeOpen === true || event.metadata.storeOpen === 1) return true;
+  if (event.metadata.storeOpen === false || event.metadata.storeOpen === 0) return false;
+  return null;
+}
+
 function explicitHourFromPreferredTime(time: string): number | null {
   const match = time.match(/^(\d{2}):\d{2}$/);
   return match ? Number.parseInt(match[1]!, 10) : null;
@@ -982,12 +1016,27 @@ function sameWhatsAppChat(event: OpsEvent, context: RoleContext): boolean {
 }
 
 function pendingWhatsAppEvent(recent: OpsEvent[], context: RoleContext): OpsEvent | null {
-  return (
-    recent.find((event) => {
-      if (event.metadata.source !== 'whatsapp' || !sameWhatsAppChat(event, context)) return false;
-      return event.metadata.pendingQuestion === 'pickup_time' || event.metadata.pendingQuestion === 'appointment_time' || event.metadata.pendingQuestion === 'adoption_details';
-    }) ?? null
-  );
+  const resolved = new Set<string>();
+
+  for (const event of recent) {
+    if (event.metadata.source !== 'whatsapp' || !sameWhatsAppChat(event, context)) continue;
+
+    const continuedFromEventId = event.metadata.continuedFromEventId;
+    const routeReason = event.metadata.routeReason;
+    if (
+      typeof continuedFromEventId === 'string' &&
+      (routeReason === 'retail_pickup_scheduled' || routeReason === 'vet_visit_scheduled' || routeReason === 'adoption_details_received')
+    ) {
+      resolved.add(continuedFromEventId);
+    }
+
+    const pendingQuestion = event.metadata.pendingQuestion;
+    if (pendingQuestion !== 'pickup_time' && pendingQuestion !== 'appointment_time' && pendingQuestion !== 'adoption_details') continue;
+    if (resolved.has(event.id)) continue;
+    return event;
+  }
+
+  return null;
 }
 
 function inferWhatsAppSimulationRoute(
@@ -995,10 +1044,12 @@ function inferWhatsAppSimulationRoute(
   currentRole: OpsRole | null | undefined,
   message: string,
   pendingEvent: OpsEvent | null,
+  storeOpenNow: boolean | null,
 ): WhatsAppSimulationRoute {
   const mentionedRole = detectRole(normalized);
-  const scheduledTime = preferredTimeFromText(message);
-  const scheduledInsideBusinessHours = scheduledTime ? isBusinessTime(scheduledTime) : false;
+  const immediateArrival = isImmediateArrivalIntent(normalized);
+  const scheduledTime = preferredTimeFromText(message) ?? (immediateArrival ? 'agora' : null);
+  const scheduledInsideBusinessHours = scheduledTime ? (scheduledTime === 'agora' ? (storeOpenNow ?? true) : isBusinessTime(scheduledTime)) : false;
   const pendingQuestion = pendingEvent?.metadata.pendingQuestion;
   const pendingJourney = typeof pendingEvent?.metadata.journey === 'string' ? pendingEvent.metadata.journey : null;
   const explicitProduct = productFromText(normalized);
@@ -1404,7 +1455,7 @@ export class OpsService {
 
     const subscription = context.chatId ? await this.store.findSubscriptionByChat(context.chatId) : null;
     const pending = pendingWhatsAppEvent(recent, context);
-    const inferred = inferWhatsAppSimulationRoute(normalized, subscription?.role, cleanMessage, pending);
+    const inferred = inferWhatsAppSimulationRoute(normalized, subscription?.role, cleanMessage, pending, currentStoreOpenFromEvents(recent));
     const displayName = customerDisplayName(context, subscription, inferred.role);
     const identity = customerIdentity(context, displayName);
     return this.recordPlayerAction({

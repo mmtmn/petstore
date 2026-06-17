@@ -415,6 +415,68 @@ describe('ops roles', () => {
     expect(pickup.simulationEvent?.metadata.spriteSeed).toBe(order.simulationEvent?.metadata.spriteSeed);
   });
 
+  test('turns immediate WhatsApp pickup follow-up into a visible store pickup action', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store);
+    const context = { chatId: 'pickup-now@chat', instanceId: 'inst', displayName: 'Thiago', phone: '+55 19 99611-1235' };
+
+    const order = await service.handleInboundMessage('tem areia de gato? to precisando', {
+      ...context,
+      messageId: 'wa-pickup-now-1',
+    });
+    const pickup = await service.handleInboundMessage("I'm going now to pick it up", {
+      ...context,
+      messageId: 'wa-pickup-now-2',
+    });
+    const followUp = await service.handleInboundMessage('estou indo agora', {
+      ...context,
+      messageId: 'wa-pickup-now-3',
+    });
+
+    expect(order.simulationEvent?.metadata.pendingQuestion).toBe('pickup_time');
+    expect(pickup.simulationEvent?.metadata.routeReason).toBe('retail_pickup_scheduled');
+    expect(pickup.simulationEvent?.metadata.group).toBe('retail_inventory');
+    expect(pickup.simulationEvent?.metadata.scheduledTime).toBe('agora');
+    expect(pickup.simulationEvent?.metadata.continuedFromEventId).toBe(order.simulationEvent?.id);
+    expect(pickup.simulationEvent?.metadata.stockDelta).toBe(-1);
+    expect(pickup.simulationEvent?.amountCents).toBe(4990);
+    expect(followUp.simulationEvent?.metadata.routeReason).toBe('general_message');
+    expect(followUp.simulationEvent?.metadata.continuedFromEventId).toBeUndefined();
+  });
+
+  test('keeps immediate WhatsApp pickup pending when the store is closed', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store);
+    const context = { chatId: 'pickup-closed@chat', instanceId: 'inst', displayName: 'Thiago', phone: '+55 19 99611-1235' };
+
+    await store.createEvent({
+      kind: 'store_closed',
+      actorRole: 'owner',
+      actorName: 'Proprietário',
+      severity: 'info',
+      amountCents: 0,
+      summary: 'Loja fechada para atendimento presencial.',
+      metadata: { group: 'schedule', storeOpen: 0, timeLabel: '02:00' },
+    });
+    const order = await service.handleInboundMessage('tem areia de gato? to precisando', {
+      ...context,
+      messageId: 'wa-pickup-closed-1',
+    });
+    const pickup = await service.handleInboundMessage('posso ir buscar agora?', {
+      ...context,
+      messageId: 'wa-pickup-closed-2',
+    });
+
+    expect(order.simulationEvent?.metadata.pendingQuestion).toBe('pickup_time');
+    expect(pickup.simulationEvent?.metadata.routeReason).toBe('pickup_after_hours');
+    expect(pickup.simulationEvent?.metadata.pendingQuestion).toBe('pickup_time');
+    expect(pickup.simulationEvent?.metadata.scheduledTime).toBe('agora');
+    expect(pickup.simulationEvent?.metadata.outsideBusinessHours).toBe(1);
+    expect(pickup.simulationEvent?.metadata.stockDelta).toBeUndefined();
+    expect(pickup.simulationEvent?.amountCents).toBe(0);
+    expect(pickup.simulationEvent?.metadata.group).toBe('manual');
+  });
+
   test('keeps after-hours WhatsApp pickup requests pending and uses a sane customer label', async () => {
     const store = new MemoryOpsStore();
     const service = new OpsService(store);
