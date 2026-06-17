@@ -53,11 +53,22 @@ Essa divisão segue uma abordagem simples de SOLID:
 
 Papéis internos ainda existem para visualização e simulação, mas WhatsApp não é mais usado para o usuário virar um papel.
 
+Fluxos relevantes em `OpsService`:
+
+- `handleInboundMessage`: aplica bloqueios de escopo/segurança antes de registrar qualquer ação.
+- `recordWhatsAppInteraction`: deduplica por `whatsappMessageId` e grava `player_action`.
+- `pendingWhatsAppEvent`: encontra pendências do mesmo chat e ignora pendências já resolvidas por `continuedFromEventId`.
+- `inferWhatsAppSimulationRoute`: classifica produto, consulta, adoção, horário e retirada imediata.
+- `runTick`: avança a simulação determinística, estoque, clínica, adoção, entrega e agenda.
+
 ## Dashboard
 
 - `apps/sim-api` lê Postgres, executa CLI quando necessário e expõe snapshots.
 - `apps/sim-web/app/page.tsx` monta painéis, histórico e modal de personagem.
+- `apps/sim-web/lib/actionChain.ts` escolhe qual tick ou jornada WhatsApp deve animar a cena.
 - `SimulationCanvas.tsx` desenha loja, rua, personagens, clientes, animais e ações encadeadas.
+
+Mensagens genéricas do WhatsApp aparecem nos painéis, mas só jornadas acionáveis (`retail_order`, `vet_visit`, `adoption`) assumem o canvas. Isso evita que um “oi” ou conversa livre congele a cena determinística.
 
 ## Pontos De Adaptação
 

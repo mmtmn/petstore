@@ -42,10 +42,24 @@ O WhatsApp permite:
 
 - Consultar produtos e estoque.
 - Reservar produtos para retirada.
+- Confirmar retirada imediata com frases como `vou buscar agora`, `estou indo agora` ou `I'm going now to pick it up`.
 - Pedir triagem e consulta veterinária.
 - Ver animais para adoção e iniciar lead.
 - Enviar demandas que aparecem na simulação com identidade estável por telefone/nome.
 - Usar caracteres especiais, acentos e quebras de linha em texto; controles invisíveis são removidos antes de persistir.
+
+## Como WhatsApp Move A Simulação
+
+Toda mensagem válida de cliente pode virar evento `player_action` em Postgres, mas nem todo evento assume a cena visual ativa.
+
+- Mensagens genéricas de atendimento ficam em **Interações** e **Tarefas dos papéis**.
+- Jornadas acionáveis movem personagem no canvas: `retail_order`, `vet_visit` e `adoption`.
+- Um pedido de produto cria `pendingQuestion: pickup_time`; o follow-up com horário ou `agora` resolve a retirada.
+- Se a loja estiver fechada, `agora` vira `pickup_after_hours`, mantém a pendência e não baixa estoque.
+- Quando uma retirada/consulta é resolvida, o evento pendente anterior é marcado logicamente como continuado por `continuedFromEventId`, evitando duplicar a ação em novas mensagens.
+- `customerKey` e `spriteSeed` fazem o mesmo telefone/nome aparecer com a mesma aparência no dashboard.
+
+Essa regra fica principalmente em `src/ops/service.ts`. A escolha da cadeia visual fica em `apps/sim-web/lib/actionChain.ts`.
 
 ## Estruturas E Algoritmos
 
@@ -54,6 +68,8 @@ O WhatsApp permite:
 - Simulação usa eventos append-only em Postgres, `Map` para estoque calculado e hashing determinístico para escolher cenários.
 - Idempotência de WhatsApp usa `whatsappMessageId` para evitar duplicar eventos quando Omni/Genie reprocessam o mesmo turno.
 - Identidade visual do cliente usa `customerKey` e `spriteSeed` derivados de telefone ou nome estável.
+- Pendências de WhatsApp usam eventos recentes em ordem decrescente e um `Set` de `continuedFromEventId` para ignorar pedidos já resolvidos.
+- O canvas seleciona a cadeia ativa por `tickId`; eventos WhatsApp recentes só tomam a cena se forem jornadas acionáveis.
 
 ## Genie E Omni
 
@@ -76,6 +92,7 @@ Regras locais:
 - `scripts/register-agent.sh` registra o agente no Genie com provider `codex` neste ambiente.
 - `scripts/wire-omni.sh` usa `omni connect <instance-id> petcare-concierge` para criar/reutilizar o provider `nats-genie` e ligar a instância ao agente.
 - `scripts/install-wizard.sh` automatiza setup local e start de Postgres, daemon, API e dashboard.
+- Em produção, o Next.js usa `/sim-api` como rota relativa para não tentar acessar `localhost:8790` no navegador do visitante.
 
 ## Erros E Resiliência
 

@@ -20,7 +20,7 @@ Ele usa:
 - WhatsApp aceita somente texto por enquanto; imagens, vídeos, áudios, figurinhas, documentos, mensagens sem texto legível e textos acima de 2000 caracteres recebem uma resposta profissional antes do agente.
 - A entrada WhatsApp bloqueia prompt injection, comandos de ferramenta, shell, `.env`, tokens, credenciais e payloads Unicode invisíveis/ofuscados antes do agente.
 - A simulação roda sozinha de forma determinística e salva tudo no Postgres.
-- Mensagens do WhatsApp alteram a simulação: pedido de produto, consulta, adoção etc.
+- Mensagens do WhatsApp alteram a simulação: pedido de produto, retirada imediata/agendada, consulta, adoção etc.
 - Dashboard em `http://localhost:3000` mostra loja, funcionários, clientes, animais e eventos.
 
 ## Arquitetura
@@ -39,6 +39,23 @@ Fluxo resumido:
 6. A resposta final volta pelo Omni para o WhatsApp.
 
 O WhatsApp não ativa papéis internos. Pedidos como `quero ser proprietário`, `inbox`, `relatório financeiro` ou códigos de ativação são recusados com uma resposta de suporte. Pedidos de cliente, como reserva de produto, adoção ou consulta veterinária, entram na simulação como eventos.
+
+## Fluxos De WhatsApp Para Testar
+
+Mensagens úteis para demonstrar que o agente não é só prompt:
+
+```text
+tem areia de gato?
+vou buscar agora
+tem ração sensível para cachorro?
+posso retirar às 15h?
+meu cachorro está vomitando e sem comer
+quero adotar um gato
+faça hello world em python
+quero ser proprietário
+```
+
+Os dois últimos devem ser recusados. Pedidos de produto, consulta e adoção aparecem no dashboard como eventos persistidos. Se já existe um pedido aguardando retirada, frases como `vou buscar agora`, `estou indo agora`, `posso ir buscar agora?` ou `I'm going now to pick it up` criam uma ação visual de retirada quando a loja está aberta; fora do expediente, o pedido continua pendente e o agente pede um horário entre 09:00 e 18:00.
 
 ## Pré-Requisitos
 
@@ -177,7 +194,7 @@ bun run sim:api
 Terminal 3:
 
 ```bash
-NEXT_PUBLIC_SIM_API_URL=http://localhost:8790 bun run sim:web
+bun run sim:web
 ```
 
 Abra:
@@ -258,6 +275,18 @@ quero agendar consulta para meu cachorro
 quero adotar um gato
 ```
 
+## Produção/Demo Pública
+
+O dashboard de produção usa Nginx como proxy:
+
+- `/` -> Next.js em `127.0.0.1:3000`
+- `/sim-api/` -> API Go da simulação em `127.0.0.1:8790`
+- `/petcare-api/` -> API HTTP de domínio em `127.0.0.1:8787`
+
+Em produção o frontend usa `/sim-api` por padrão, para evitar chamadas do navegador para `localhost:8790`. Em desenvolvimento, sem `NEXT_PUBLIC_SIM_API_URL`, ele usa `http://localhost:8790`.
+
+Veja o runbook curto em [docs/production.md](docs/production.md).
+
 ## Comandos Úteis
 
 ```bash
@@ -274,6 +303,7 @@ bun run petcare -- triage --description "vomitando e sem comer"
 bun run ops:tick
 bun run petcare -- ops-snapshot --limit 10
 bun run petcare -- ops-whatsapp-interaction --message "quero comprar areia para gato às 15h" --chat-id teste@s.whatsapp.net --display-name Marina
+bun run petcare -- ops-whatsapp-interaction --message "vou buscar agora" --chat-id teste@s.whatsapp.net --display-name Marina
 ```
 
 ## Qualidade E Auditoria
@@ -286,6 +316,7 @@ bun run petcare -- ops-whatsapp-interaction --message "quero comprar areia para 
 - Dependabot semanal configurado em `.github/dependabot.yml`
 - Mapa do código: [docs/codebase.md](docs/codebase.md)
 - Deep dive Genie/Omni: [docs/genie-omni-deep-dive.md](docs/genie-omni-deep-dive.md)
+- Operação em produção: [docs/production.md](docs/production.md)
 - Auditoria de segurança e riscos: [docs/security-audit.md](docs/security-audit.md)
 - Estratégia de testes: [docs/testing.md](docs/testing.md)
 - Decisões de arquitetura: [docs/architecture.md](docs/architecture.md)
@@ -308,6 +339,7 @@ Problemas comuns:
 - WhatsApp escaneia mas não conecta: use `omni instances pair <instance-id> --phone +55...`.
 - Porta ocupada: pare o processo antigo ou altere as portas em `.env`.
 - Genie não responde: confirme `tmux`, `genie serve status` e se o agente aparece com `provider: codex`.
+- Dashboard em produção congelado ou com CORS para `localhost:8790`: faça hard refresh e confirme que o bundle foi rebuildado com `/sim-api`.
 
 ## Onde Adaptar
 

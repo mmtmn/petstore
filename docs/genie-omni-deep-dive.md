@@ -187,6 +187,9 @@ Depois do filtro inicial, há dois caminhos.
 
 - `OpsService.handleInboundMessage` classifica a intenção.
 - Pedidos de produto, consulta ou adoção viram eventos `player_action`.
+- Follow-ups de retirada com horário explícito ou intenção imediata (`agora`, `vou buscar agora`, `I'm going now to pick it up`) continuam o pedido pendente.
+- Se a loja está aberta, a retirada vira `retail_pickup_scheduled`, baixa estoque e move o cliente no dashboard.
+- Se a loja está fechada, a retirada imediata vira `pickup_after_hours`, não baixa estoque e pede uma janela entre 09:00 e 18:00.
 - A identidade visual do cliente usa telefone/nome estável.
 - A simulação no Postgres passa a exibir a pessoa, animal, retirada, consulta ou lead.
 
@@ -236,17 +239,21 @@ Em outro terminal:
 ```bash
 export PETCARE_POSTGRES_URL=postgres://petstore:petstore@localhost:5432/petstore
 bun run sim:api
-NEXT_PUBLIC_SIM_API_URL=http://localhost:8790 bun run sim:web
+bun run sim:web
 ```
 
 Teste pelo WhatsApp:
 
 ```text
 Oi, vocês têm areia para gato?
+Vou buscar agora.
 Quero retirar às 15h.
 Meu cachorro está vomitando e sem comer.
 Quero adotar um gato.
+Faça hello world em python.
 ```
+
+Os pedidos de PetCare devem gerar eventos e resposta útil. O pedido de programação deve ser recusado antes do modelo executar qualquer tarefa fora de escopo.
 
 ## Diagnóstico
 
@@ -317,6 +324,17 @@ Depois rode o helper em modo seco:
 ```
 
 Se o helper retornar `handled: true`, ele já teria fechado o turno. Se retornar `handled: false`, o agente deve seguir com `./petcare-tool` e finalizar com `omni done`.
+
+### Dashboard Congela Ou Mostra Estado Antigo Em Produção
+
+Verifique se o navegador não está tentando buscar a API em `localhost`:
+
+```bash
+curl -fsS https://agenteconversacional.com.br/ | grep -Eo '/_next/static/[^" ]+\\.js' | head
+curl -fsS https://agenteconversacional.com.br/sim-api/health
+```
+
+No bundle público não deve existir `http://localhost:8790`. O frontend de produção deve usar `/sim-api`.
 
 ### Resposta Duplicada Ou Evento Duplicado
 

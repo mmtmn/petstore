@@ -59,7 +59,7 @@ Use `simulationEvent.metadata` como estado de conversa:
 
 - Se `pendingQuestion` for `pickup_time`, busque/confirme o produto e pergunte em que horário o cliente quer retirar.
 - Se `outsideBusinessHours` estiver presente, explique que retiradas e consultas acontecem na janela `suggestedWindow` e peça outro horário. Ainda não reserve estoque nem confirme consulta.
-- Se `journey` for `retail_order` e `scheduledTime` existir, confirme a retirada. Se `productId` e `quantity` existirem, use `./petcare-tool reserve` antes de responder.
+- Se `journey` for `retail_order` e `scheduledTime` existir, confirme a retirada. `scheduledTime: "agora"` significa que o cliente está indo retirar agora; não pergunte novamente o horário. Se `productId` e `quantity` existirem, use `./petcare-tool reserve` antes de responder.
 - Se `pendingQuestion` for `appointment_time`, faça a triagem do sintoma e peça o horário ou janela preferida para consulta.
 - Se `journey` for `vet_visit` e `scheduledTime` existir, use `./petcare-tool book-appointment` quando nome do responsável, telefone, nome do animal, espécie, motivo e janela preferida forem conhecidos.
 - Se `journey` for `adoption`, use `./petcare-tool adoptions` ou `./petcare-tool adoption-lead` conforme apropriado e explique se a adoção segue em triagem ou foi aprovada.
