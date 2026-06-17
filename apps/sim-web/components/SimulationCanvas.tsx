@@ -186,6 +186,11 @@ function labelBox(x: number, y: number, width: number, height: number): { x: num
   };
 }
 
+function truncateText(value: string, maxLength: number): string {
+  if (value.length <= maxLength) return value;
+  return `${value.slice(0, Math.max(0, maxLength - 3)).trimEnd()}...`;
+}
+
 function hashString(value: string): number {
   let hash = 2166136261;
   for (let index = 0; index < value.length; index += 1) {
@@ -1015,8 +1020,8 @@ function drawActor(
 }
 
 function drawNarration(context: CanvasRenderingContext2D, _chain: ActionChain, step: ActionStep | null, progress: number, clock: SimClock | null): void {
-  const title = step ? step.title : 'Aguardando simulação';
-  const summary = step ? step.summary : 'O simulador carrega os eventos persistidos no Postgres.';
+  const title = truncateText(step ? step.title : 'Aguardando simulação', 42);
+  const summary = truncateText(step ? step.summary : 'O simulador carrega os eventos persistidos no Postgres.', 58);
   const barWidth = 360;
   context.fillStyle = '#fffdfa';
   context.strokeStyle = '#202733';
@@ -1030,7 +1035,7 @@ function drawNarration(context: CanvasRenderingContext2D, _chain: ActionChain, s
   context.font = '14px ui-monospace, monospace';
   context.fillText(title, 310, 56, 340);
   context.font = '10px ui-monospace, monospace';
-  context.fillText(summary.slice(0, 58), 310, 72, 340);
+  context.fillText(summary, 310, 72, 340);
   context.fillStyle = '#d9d1bd';
   context.fillRect(292, 84, 376, 9);
   context.fillStyle = '#2d7d70';
