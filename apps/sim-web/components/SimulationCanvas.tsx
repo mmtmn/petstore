@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 
 type Role = 'owner' | 'vet' | 'clerk' | 'delivery' | 'pet_owner' | 'pet_adopter';
-type EventGroup = 'retail_inventory' | 'clinic' | 'adoption' | 'delivery_ops' | 'manual';
+type EventGroup = 'schedule' | 'retail_inventory' | 'clinic' | 'adoption' | 'delivery_ops' | 'manual';
 type PetKind = 'dog' | 'cat';
 
 interface NullableString {
@@ -37,7 +37,17 @@ interface EventItem {
 interface SimState {
   events: EventItem[];
   actors: Actor[];
+  clock: SimClock;
   generatedAt: string;
+}
+
+interface SimClock {
+  day: number;
+  hour: number;
+  minute: number;
+  label: string;
+  phase: string;
+  storeOpen: boolean;
 }
 
 interface RuntimeActor {
@@ -80,7 +90,7 @@ const roleLabels: Record<Role, string> = {
   vet: 'Vet',
   clerk: 'Clerk',
   delivery: 'Delivery',
-  pet_owner: 'Tutor',
+  pet_owner: 'Cliente',
   pet_adopter: 'Adotante',
 };
 
@@ -112,11 +122,12 @@ const zones = {
 };
 
 const groupOrder: Record<EventGroup, number> = {
-  delivery_ops: 0,
+  schedule: 0,
   retail_inventory: 1,
-  clinic: 2,
-  adoption: 3,
-  manual: 4,
+  delivery_ops: 2,
+  clinic: 3,
+  adoption: 4,
+  manual: 5,
 };
 
 const roleColors: Record<Role, { shirt: string; pants: string; hair: string; accent: string }> = {
@@ -157,10 +168,15 @@ function hashString(value: string): number {
 
 function eventGroup(event: EventItem): EventGroup {
   const group = event.metadata.group;
-  if (group === 'retail_inventory' || group === 'clinic' || group === 'adoption' || group === 'delivery_ops') {
+  if (group === 'schedule' || group === 'retail_inventory' || group === 'clinic' || group === 'adoption' || group === 'delivery_ops') {
     return group;
   }
   return 'manual';
+}
+
+function eventSequence(event: EventItem): number {
+  const sequence = event.metadata.sequence;
+  return typeof sequence === 'number' ? sequence : groupOrder[eventGroup(event)];
 }
 
 function eventTickId(event: EventItem): string | null {
@@ -184,9 +200,33 @@ function eventTargetRole(event: EventItem): Role | undefined {
   return roles.includes(role as Role) ? (role as Role) : undefined;
 }
 
+function metadataText(event: EventItem | undefined, key: string): string | null {
+  const value = event?.metadata[key];
+  return typeof value === 'string' && value.trim() ? value : null;
+}
+
+function metadataPetKind(event: EventItem | undefined): PetKind {
+  return metadataText(event, 'species') === 'cat' ? 'cat' : 'dog';
+}
+
+function actorLabel(actor: Actor, step: ActionStep | null): string {
+  if (actor.role === 'pet_owner') return metadataText(step?.event, 'clientName') ?? 'Cliente';
+  if (actor.role === 'pet_adopter') return metadataText(step?.event, 'clientName') ?? 'Adotante';
+  return roleLabels[actor.role];
+}
+
 function chainTitle(event: EventItem): string {
   switch (eventGroup(event)) {
+    case 'schedule':
+      if (event.kind === 'owner_arrival') return 'Owner abre a loja';
+      if (event.kind === 'staff_arrival') return 'Equipe chega';
+      if (event.kind === 'store_closing') return 'Fechamento';
+      if (event.kind === 'owner_departure') return 'Owner sai por ultimo';
+      if (event.kind === 'store_closed') return 'Loja fechada';
+      return 'Loja aberta';
     case 'delivery_ops':
+      if (event.kind === 'owner_reorder') return 'Owner autoriza reposicao';
+      if (event.kind === 'delivery_restock') return 'Entrega de estoque';
       if (event.kind === 'staff_schedule_risk') return 'Owner ajusta escala';
       if (event.kind === 'delivery_late') return 'Entrega atrasada';
       return 'Entrega no estoque';
@@ -224,7 +264,7 @@ function buildActionChain(state: SimState | null): ActionChain {
       actorRole: eventActorRole(event),
       targetRole: eventTargetRole(event),
     }))
-    .sort((left, right) => groupOrder[left.group] - groupOrder[right.group]);
+    .sort((left, right) => eventSequence(left.event) - eventSequence(right.event));
 
   const key = latestTick ?? `event-${latest.id}`;
   return {
@@ -330,9 +370,11 @@ function drawShelf(context: CanvasRenderingContext2D, x: number, y: number): voi
   context.fillRect(x + 12, y + 34, 46, 10);
 }
 
-function drawMap(context: CanvasRenderingContext2D, now: number): void {
+function drawMap(context: CanvasRenderingContext2D, now: number, clock: SimClock | null): void {
+  const closed = clock ? !clock.storeOpen : false;
+  const night = clock ? clock.hour >= 20 || clock.hour < 7 : false;
   context.clearRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-  context.fillStyle = '#76b86d';
+  context.fillStyle = night ? '#314b55' : '#76b86d';
   context.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
   for (let y = 0; y < WORLD_HEIGHT; y += 32) {
@@ -363,7 +405,7 @@ function drawMap(context: CanvasRenderingContext2D, now: number): void {
   context.lineWidth = 5;
   context.stroke();
 
-  drawPixelRect(context, 170, 70, 690, 358, '#d8ba75');
+  drawPixelRect(context, 170, 70, 690, 358, closed ? '#b9aa82' : '#d8ba75');
   context.fillStyle = '#f0d58d';
   for (let x = 188; x < 842; x += 42) {
     context.fillRect(x, 90, 3, 318);
@@ -400,19 +442,36 @@ function drawMap(context: CanvasRenderingContext2D, now: number): void {
   drawPixelRect(context, 760, 374, 30, 25, '#d68b3d', '#202733', 3);
 
   const blink = Math.floor(now / 360) % 2 === 0;
-  context.fillStyle = blink ? '#f2c057' : '#ffe7a1';
+  context.fillStyle = closed ? '#6f747b' : blink ? '#f2c057' : '#ffe7a1';
   context.fillRect(556, 197, 12, 12);
   context.fillRect(308, 302, 12, 12);
   context.fillRect(774, 240, 12, 12);
+
+  drawLabel(context, closed ? 'FECHADO' : 'ABERTO', 520, 48, 78);
+
+  if (night) {
+    context.fillStyle = 'rgba(17, 25, 45, 0.34)';
+    context.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    context.fillStyle = '#f5f1df';
+    context.beginPath();
+    context.arc(896, 44, 22, 0, TAU);
+    context.fill();
+  }
 }
 
-function drawTruck(context: CanvasRenderingContext2D, x: number, y: number, packages: boolean): void {
+function drawTruck(context: CanvasRenderingContext2D, x: number, y: number, packages: boolean, driverVisible: boolean): void {
   context.fillStyle = 'rgba(32,39,51,0.25)';
   context.fillRect(x - 44, y + 25, 116, 10);
   drawPixelRect(context, x - 42, y - 18, 78, 38, '#4f66c1', '#202733', 4);
   drawPixelRect(context, x + 32, y - 8, 38, 28, '#d9e4ee', '#202733', 4);
   context.fillStyle = '#8ecae6';
   context.fillRect(x + 40, y - 1, 18, 12);
+  if (driverVisible) {
+    context.fillStyle = '#eec39a';
+    context.fillRect(x + 45, y - 5, 10, 10);
+    context.fillStyle = '#2c2a2b';
+    context.fillRect(x + 44, y - 8, 12, 4);
+  }
   context.fillStyle = '#d68b3d';
   if (packages) {
     context.fillRect(x - 28, y - 8, 18, 18);
@@ -431,13 +490,14 @@ function drawTruck(context: CanvasRenderingContext2D, x: number, y: number, pack
 }
 
 function truckPosition(step: ActionStep | null, progress: number): Point {
-  if (step?.group !== 'delivery_ops') {
+  if (step?.kind !== 'delivery_restock') {
     return { x: 126, y: 462 };
   }
-  if (progress < 0.52) {
-    return mixPoint({ x: -42, y: 462 }, zones.truckApproach, progress / 0.52);
+  if (progress < 0.32) {
+    return mixPoint({ x: -54, y: 462 }, zones.truckApproach, progress / 0.32);
   }
-  return zones.truckApproach;
+  if (progress < 0.78) return zones.truckApproach;
+  return mixPoint(zones.truckApproach, { x: -54, y: 462 }, (progress - 0.78) / 0.22);
 }
 
 function roleTarget(role: Role, step: ActionStep | null, progress: number, now: number): Point {
@@ -445,14 +505,61 @@ function roleTarget(role: Role, step: ActionStep | null, progress: number, now: 
     return idlePoint(roleHome[role], role, now);
   }
 
+  if (step.group === 'schedule') {
+    const home =
+      role === 'pet_owner' || role === 'pet_adopter' ? { x: 1000, y: roleHome[role].y } : role === 'delivery' ? { x: -90, y: 462 } : { x: 52, y: 462 };
+    if (step.kind === 'owner_arrival') {
+      if (role === 'owner') return mixPoint({ x: 52, y: 462 }, zones.ownerDesk, progress);
+      return home;
+    }
+    if (step.kind === 'staff_arrival') {
+      if (role === 'owner') return idlePoint(zones.ownerDesk, role, now);
+      if (role === 'vet') return mixPoint({ x: 52, y: 462 }, zones.examTable, progress);
+      if (role === 'clerk') return mixPoint({ x: 52, y: 462 }, zones.counter, progress);
+      return home;
+    }
+    if (step.kind === 'store_open') {
+      if (role === 'owner') return idlePoint(zones.ownerDesk, role, now);
+      if (role === 'vet') return idlePoint(zones.examTable, role, now);
+      if (role === 'clerk') return idlePoint(zones.counter, role, now);
+      return home;
+    }
+    if (step.kind === 'store_closing') {
+      if (role === 'owner') return idlePoint(zones.ownerDesk, role, now);
+      if (role === 'vet') return mixPoint(zones.examTable, { x: 52, y: 462 }, progress);
+      if (role === 'clerk') return mixPoint(zones.counter, { x: 52, y: 462 }, progress);
+      return home;
+    }
+    if (step.kind === 'owner_departure') {
+      if (role === 'owner') return mixPoint(zones.ownerDesk, { x: 52, y: 462 }, progress);
+      return home;
+    }
+    return home;
+  }
+
   if (step.group === 'delivery_ops') {
     if (role === 'delivery') {
-      if (progress < 0.48) return mixPoint({ x: 42, y: 414 }, zones.dockOutside, progress / 0.48);
-      if (progress < 0.78) return mixPoint(zones.dockOutside, zones.stock, (progress - 0.48) / 0.3);
-      return idlePoint(zones.stock, role, now);
+      if (step.kind === 'owner_reorder') return { x: -80, y: 462 };
+      if (progress < 0.35) return truckPosition(step, progress);
+      if (progress < 0.55) return mixPoint(zones.truckApproach, zones.dockOutside, (progress - 0.35) / 0.2);
+      if (progress < 0.76) return mixPoint(zones.dockOutside, zones.stock, (progress - 0.55) / 0.21);
+      if (progress < 0.88) return mixPoint(zones.stock, zones.truckApproach, (progress - 0.76) / 0.12);
+      return truckPosition(step, progress);
     }
-    if (role === 'clerk') return progress < 0.42 ? idlePoint(zones.counter, role, now) : idlePoint(zones.stock, role, now);
-    if (role === 'owner') return step.kind === 'staff_schedule_risk' ? idlePoint(zones.ownerDesk, role, now) : mixPoint(zones.ownerDesk, zones.dockInside, progress);
+    if (role === 'owner') {
+      if (step.kind === 'owner_reorder') return mixPoint(zones.ownerDesk, zones.stock, progress);
+      return progress < 0.48 ? idlePoint(zones.ownerDesk, role, now) : mixPoint(zones.ownerDesk, zones.dockInside, (progress - 0.48) / 0.52);
+    }
+    if (role === 'clerk') {
+      if (step.kind === 'owner_reorder') return idlePoint(zones.stock, role, now);
+      return progress < 0.42 ? idlePoint(zones.counter, role, now) : idlePoint(zones.stock, role, now);
+    }
+    if (role === 'pet_owner' || role === 'pet_adopter') {
+      return { x: 1000, y: roleHome[role].y };
+    }
+    if (role === 'vet') {
+      return idlePoint(zones.examTable, role, now);
+    }
     return idlePoint(roleHome[role], role, now);
   }
 
@@ -463,7 +570,10 @@ function roleTarget(role: Role, step: ActionStep | null, progress: number, now: 
       return mixPoint(zones.retailShelf, zones.counter, (progress - 0.68) / 0.32);
     }
     if (role === 'clerk') return progress < 0.55 ? idlePoint(zones.retailShelf, role, now) : idlePoint(zones.counter, role, now);
-    if (role === 'owner' && step.kind === 'inventory_shrinkage') return mixPoint(zones.ownerDesk, zones.counter, progress);
+    if (role === 'owner') return idlePoint(zones.ownerDesk, role, now);
+    if (role === 'vet') return idlePoint(zones.examTable, role, now);
+    if (role === 'pet_adopter') return { x: 1000, y: roleHome[role].y };
+    if (role === 'delivery') return { x: -80, y: 462 };
     return idlePoint(roleHome[role], role, now);
   }
 
@@ -473,6 +583,10 @@ function roleTarget(role: Role, step: ActionStep | null, progress: number, now: 
       return mixPoint(zones.clinicDoor, zones.examTable, (progress - 0.42) / 0.58);
     }
     if (role === 'vet') return progress < 0.3 ? idlePoint(zones.examTable, role, now) : mixPoint(zones.examTable, { x: 586, y: 246 }, (progress - 0.3) / 0.7);
+    if (role === 'owner') return idlePoint(zones.ownerDesk, role, now);
+    if (role === 'clerk') return idlePoint(zones.counter, role, now);
+    if (role === 'pet_adopter') return { x: 1000, y: roleHome[role].y };
+    if (role === 'delivery') return { x: -80, y: 462 };
     return idlePoint(roleHome[role], role, now);
   }
 
@@ -483,6 +597,10 @@ function roleTarget(role: Role, step: ActionStep | null, progress: number, now: 
     }
     if (role === 'vet') return mixPoint(zones.examTable, zones.adoptionDesk, progress);
     if (role === 'owner' && step.kind === 'adopter_rejected') return mixPoint(zones.ownerDesk, zones.adoptionDesk, progress);
+    if (role === 'owner') return idlePoint(zones.ownerDesk, role, now);
+    if (role === 'clerk') return idlePoint(zones.counter, role, now);
+    if (role === 'pet_owner') return { x: 1000, y: roleHome[role].y };
+    if (role === 'delivery') return { x: -80, y: 462 };
     return idlePoint(roleHome[role], role, now);
   }
 
@@ -523,7 +641,7 @@ function petTarget(step: ActionStep | null, progress: number, kind: PetKind): Po
   return kind === 'cat' ? { x: 790, y: 254 } : { x: 826, y: 448 };
 }
 
-function drawPet(context: CanvasRenderingContext2D, kind: PetKind, point: Point, now: number, scale = 1): void {
+function drawPet(context: CanvasRenderingContext2D, kind: PetKind, point: Point, now: number, scale = 1, label?: string): void {
   const x = Math.round(point.x);
   const y = Math.round(point.y);
   const step = Math.sin(now * 0.006 + x) > 0 ? 1 : 0;
@@ -553,6 +671,10 @@ function drawPet(context: CanvasRenderingContext2D, kind: PetKind, point: Point,
   context.fillStyle = '#d94f45';
   context.fillRect(8, 6, 18, 3);
   context.restore();
+
+  if (label) {
+    drawLabel(context, label, x - Math.max(42, label.length * 4), y + 22, Math.max(56, label.length * 8 + 14));
+  }
 }
 
 function drawPackage(context: CanvasRenderingContext2D, x: number, y: number): void {
@@ -578,6 +700,7 @@ function drawActor(
   runtime: RuntimeActor,
   now: number,
   carryingPackage: boolean,
+  label: string,
 ): void {
   const colors = roleColors[actor.role];
   const x = Math.round(runtime.x);
@@ -659,7 +782,6 @@ function drawActor(
     context.fillRect(x + 23, y - 42, 6, 6);
   }
 
-  const label = roleLabels[actor.role];
   const labelWidth = Math.max(48, label.length * 8 + 14);
   context.fillStyle = '#fffdfa';
   context.strokeStyle = '#202733';
@@ -673,7 +795,7 @@ function drawActor(
   context.textAlign = 'left';
 }
 
-function drawNarration(context: CanvasRenderingContext2D, chain: ActionChain, step: ActionStep | null, progress: number): void {
+function drawNarration(context: CanvasRenderingContext2D, chain: ActionChain, step: ActionStep | null, progress: number, clock: SimClock | null): void {
   const title = step ? step.title : 'Aguardando simulacao';
   const summary = step ? step.summary : 'O simulador carrega os eventos persistidos no Postgres.';
   const barWidth = 360;
@@ -684,7 +806,7 @@ function drawNarration(context: CanvasRenderingContext2D, chain: ActionChain, st
   context.strokeRect(292, 18, 376, 62);
   context.fillStyle = '#56657c';
   context.font = '11px ui-monospace, monospace';
-  context.fillText(chain.label, 310, 38);
+  context.fillText(clock ? `dia ${clock.day} ${clock.label} ${clock.storeOpen ? 'aberto' : 'fechado'} | ${chain.label}` : chain.label, 310, 38);
   context.fillStyle = '#202733';
   context.font = '14px ui-monospace, monospace';
   context.fillText(title, 310, 56);
@@ -710,6 +832,25 @@ function currentStep(chain: ActionChain, elapsed: number): { step: ActionStep | 
   };
 }
 
+function actorVisible(actor: Actor, step: ActionStep | null): boolean {
+  if (!step) return actor.role !== 'delivery';
+  if (step.group === 'schedule') {
+    if (step.kind === 'store_closed') return false;
+    if (step.kind === 'owner_arrival' || step.kind === 'owner_departure') return actor.role === 'owner';
+    if (step.kind === 'staff_arrival' || step.kind === 'store_open' || step.kind === 'store_closing') {
+      return actor.role === 'owner' || actor.role === 'vet' || actor.role === 'clerk';
+    }
+  }
+  if (step.group === 'delivery_ops') {
+    if (step.kind === 'owner_reorder') return actor.role === 'owner' || actor.role === 'clerk';
+    if (step.kind === 'delivery_restock') return actor.role === 'owner' || actor.role === 'clerk' || actor.role === 'delivery' || actor.role === 'vet';
+  }
+  if (step.group === 'retail_inventory') return actor.role === 'owner' || actor.role === 'clerk' || actor.role === 'pet_owner' || actor.role === 'vet';
+  if (step.group === 'clinic') return actor.role === 'owner' || actor.role === 'vet' || actor.role === 'clerk' || actor.role === 'pet_owner';
+  if (step.group === 'adoption') return actor.role === 'owner' || actor.role === 'vet' || actor.role === 'clerk' || actor.role === 'pet_adopter';
+  return true;
+}
+
 function drawScene(
   context: CanvasRenderingContext2D,
   state: SimState | null,
@@ -720,15 +861,24 @@ function drawScene(
   deltaSeconds: number,
 ): { done: boolean } {
   const active = currentStep(chain, chainElapsed);
-  drawMap(context, now);
+  drawMap(context, now, state?.clock ?? null);
 
-  const truck = truckPosition(active.step, active.progress);
-  drawTruck(context, truck.x, truck.y, active.step?.group === 'delivery_ops' && active.progress < 0.66);
+  const deliveryDriving = active.step?.kind === 'delivery_restock' && (active.progress < 0.35 || active.progress > 0.88);
+  if (active.step?.kind === 'delivery_restock') {
+    const truck = truckPosition(active.step, active.progress);
+    drawTruck(context, truck.x, truck.y, active.progress < 0.66, deliveryDriving);
+  }
 
-  const dogPoint = petTarget(active.step, active.progress, 'dog');
-  const catPoint = petTarget(active.step, active.progress, 'cat');
-  drawPet(context, 'cat', active.step?.group === 'adoption' ? catPoint : { x: 790, y: 254 }, now);
-  drawPet(context, 'dog', active.step?.group === 'retail_inventory' || active.step?.group === 'clinic' ? dogPoint : { x: 834, y: 448 }, now);
+  const activePetKind = metadataPetKind(active.step?.event);
+  const activePetName = metadataText(active.step?.event, 'petName') ?? undefined;
+  if (active.step?.group === 'adoption') {
+    drawPet(context, activePetKind, petTarget(active.step, active.progress, activePetKind), now, 1, activePetName);
+  } else if (active.step?.group === 'retail_inventory' || active.step?.group === 'clinic') {
+    drawPet(context, activePetKind, petTarget(active.step, active.progress, activePetKind), now, 1, activePetName);
+  } else if (active.step?.group !== 'schedule' || active.step.kind === 'store_open') {
+    drawPet(context, 'cat', { x: 790, y: 254 }, now);
+    drawPet(context, 'dog', { x: 834, y: 448 }, now);
+  }
 
   if (active.step?.group === 'delivery_ops' && active.progress > 0.78) {
     drawPackage(context, zones.stock.x + 34, zones.stock.y - 6);
@@ -762,12 +912,14 @@ function drawScene(
     .forEach((actor) => {
       const runtime = positions[actor.id];
       if (!runtime) return;
-      const carryingPackage = active.step?.group === 'delivery_ops' && actor.role === 'delivery' && active.progress > 0.5 && active.progress < 0.82;
-      drawActor(context, actor, runtime, now, carryingPackage);
+      if (!actorVisible(actor, active.step)) return;
+      if (actor.role === 'delivery' && deliveryDriving) return;
+      const carryingPackage = active.step?.kind === 'delivery_restock' && actor.role === 'delivery' && active.progress > 0.55 && active.progress < 0.78;
+      drawActor(context, actor, runtime, now, carryingPackage, actorLabel(actor, active.step));
     });
 
   const chainProgress = chain.totalMs > 0 ? clamp(chainElapsed / chain.totalMs, 0, 1) : 0;
-  drawNarration(context, chain, active.step, chainProgress);
+  drawNarration(context, chain, active.step, chainProgress, state?.clock ?? null);
   return { done: active.done };
 }
 

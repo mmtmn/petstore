@@ -59,6 +59,14 @@ interface SimState {
   messages: MessageItem[];
   actors: Actor[];
   inventory: InventoryItem[];
+  clock: {
+    day: number;
+    hour: number;
+    minute: number;
+    label: string;
+    phase: string;
+    storeOpen: boolean;
+  };
   generatedAt: string;
 }
 
@@ -70,7 +78,7 @@ const labels: Record<Role, string> = {
   vet: 'Vet',
   clerk: 'Clerk',
   delivery: 'Delivery',
-  pet_owner: 'Tutor',
+  pet_owner: 'Cliente',
   pet_adopter: 'Adotante',
 };
 
@@ -182,7 +190,7 @@ export default function Home() {
           <SimulationCanvas state={state} onCycleComplete={autoAdvance} />
           <div className="stage-hud">
             <span>{state?.actors.length ?? 0} papeis ativos</span>
-            <span>{state ? new Date(state.generatedAt).toLocaleTimeString('pt-BR') : 'sincronizando'}</span>
+            <span>{state ? `Dia ${state.clock.day} ${state.clock.label} ${state.clock.storeOpen ? 'aberto' : 'fechado'}` : 'sincronizando'}</span>
           </div>
         </div>
 

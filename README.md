@@ -197,9 +197,9 @@ The simulator persists to Postgres:
 - `ops_events`: sales, expenses, late staff, delivery negotiation, vet work, adoption checks.
 - `ops_role_messages`: role-targeted messages routed by activation code and WhatsApp chat id.
 
-The balanced simulator emits one event from each lane per tick: retail/inventory, clinic, adoption, and delivery/operations. Each event can route different messages to multiple roles, so the watch view shows how owner, vet, clerk, delivery, pet owners, pet adopters, and inventory pressure interact.
+The simulator advances an internal store clock one deterministic hour per tick. The owner arrives first, staff arrive before opening, the store closes at night, staff leave, and the owner leaves last. Open-hour ticks generate schedule, retail, clinic and adoption activity; delivery/restock events are generated only when product sales or clinical medication use push inventory below a reorder point and the owner authorizes replenishment.
 
-Ticks are deterministic. Given the same `PETCARE_SIM_SEED` and database state, the next tick selects the same lane scenarios and stores a deterministic `tickId` such as `tick-00000407-22b48f46`. NPC movement and background operations do not call Codex.
+Ticks are deterministic. Given the same `PETCARE_SIM_SEED` and database state, the next tick selects the same clock phase, client/pet profiles, product movements, and stores a deterministic `tickId` such as `tick-00000407-22b48f46`. NPC movement and background operations do not call Codex.
 
 Human/player actions are explicit controls:
 
@@ -234,7 +234,7 @@ Open:
 http://localhost:3000
 ```
 
-The dashboard renders a 2D pixel-art cutaway of a single pet store building with outside road/dock, inside office, retail, clinic, adoption and stock areas, animated pets, a delivery truck, packages, and role-specific characters. It reads the same Postgres simulation state through the Go API, advances deterministic ticks automatically after the visible action chain finishes, and lets a user act as `owner`, `vet`, `clerk`, `delivery`, `pet_owner`, or `pet_adopter`.
+The dashboard renders a 2D pixel-art cutaway of a single pet store building with outside road/dock, inside office, retail, clinic, adoption and stock areas, animated pets, a delivery truck, packages, and role-specific characters. It reads the same Postgres simulation state through the Go API, shows the internal day/time clock, closes the store at night, advances deterministic ticks automatically after the visible action chain finishes, and lets a user act as `owner`, `vet`, `clerk`, `delivery`, `pet_owner`, or `pet_adopter`.
 
 The simulation logic remains deterministic and server-side; the canvas animation is the live visualization layer. WhatsApp or dashboard player actions are persisted as `player_action` events and become part of the next visible action chain.
 
@@ -243,8 +243,8 @@ Role behavior covered:
 - `owner`: receives reports, finances, accounting signals, hiring/firing and delivery negotiation alerts.
 - `vet`: handles pets under care, medication, surgery, client meetings, schedules, lateness and firing risk.
 - `clerk`: schedule, lateness, cash register and inventory updates.
-- `delivery`: delivery price negotiation, medication/item delivery, arrival schedule, lateness and firing risk.
-- `pet_owner`: has pets, budget pressure, vet scheduling when sick, and retail purchases when out of items.
+- `delivery`: performs restock trips only after owner-approved low-stock alerts, carries packages from truck to stock, and can still be contacted from WhatsApp.
+- `pet_owner`: represents rotating store clients with named pets, budget pressure, vet scheduling when sick, and retail purchases when out of items.
 - `pet_adopter`: adoption screening, vet clearance, pet-count checks and previous-care checks.
 
 ## Genie + Omni + WhatsApp Setup

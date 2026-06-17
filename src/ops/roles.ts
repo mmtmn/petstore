@@ -39,7 +39,7 @@ export function roleLabel(role: OpsRole): string {
     case 'delivery':
       return 'delivery/fornecedor';
     case 'pet_owner':
-      return 'tutor de pet';
+      return 'cliente';
     case 'pet_adopter':
       return 'adotante';
   }

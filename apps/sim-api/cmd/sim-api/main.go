@@ -87,6 +87,15 @@ type inventoryItem struct {
 	Price    int    `json:"priceCents"`
 }
 
+type simClock struct {
+	Day       int    `json:"day"`
+	Hour      int    `json:"hour"`
+	Minute    int    `json:"minute"`
+	Label     string `json:"label"`
+	Phase     string `json:"phase"`
+	StoreOpen bool   `json:"storeOpen"`
+}
+
 type simState struct {
 	Report        ownerReport     `json:"report"`
 	Events        []opsEvent      `json:"events"`
@@ -94,6 +103,7 @@ type simState struct {
 	Subscriptions []subscription  `json:"subscriptions"`
 	Actors        []actor         `json:"actors"`
 	Inventory     []inventoryItem `json:"inventory"`
+	Clock         simClock        `json:"clock"`
 	GeneratedAt   time.Time       `json:"generatedAt"`
 }
 
@@ -210,6 +220,11 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
+	inventoryEvents, err := s.events(ctx, 500)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
 
 	state := simState{
 		Report:        report,
@@ -217,7 +232,8 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 		Messages:      messages,
 		Subscriptions: subs,
 		Actors:        actors(subs, events),
-		Inventory:     inventory(events),
+		Inventory:     inventory(inventoryEvents),
+		Clock:         clockFromEvents(events),
 		GeneratedAt:   time.Now().UTC(),
 	}
 	writeJSON(w, http.StatusOK, state)
@@ -369,7 +385,7 @@ func actors(subs []subscription, events []opsEvent) []actor {
 		"vet":         "Vet",
 		"clerk":       "Clerk",
 		"delivery":    "Delivery",
-		"pet_owner":   "Tutor",
+		"pet_owner":   "Cliente",
 		"pet_adopter": "Adotante",
 	}
 	base := map[string][2]int{
@@ -439,36 +455,85 @@ func actors(subs []subscription, events []opsEvent) []actor {
 	return result
 }
 
+func clockFromEvents(events []opsEvent) simClock {
+	if len(events) == 0 {
+		return simClock{Day: 1, Hour: 7, Minute: 0, Label: "07:00", Phase: "owner_arrival", StoreOpen: false}
+	}
+	metadata := events[0].Metadata
+	hour, _ := number(metadata["simHour"])
+	minute, _ := number(metadata["simMinute"])
+	day, _ := number(metadata["simDay"])
+	if day == 0 {
+		day = 1
+	}
+	label, _ := metadata["timeLabel"].(string)
+	if label == "" {
+		label = fmt.Sprintf("%02d:%02d", hour, minute)
+	}
+	phase, _ := metadata["dayPhase"].(string)
+	if phase == "" {
+		phase = "open"
+	}
+	openNumber, hasOpenNumber := number(metadata["storeOpen"])
+	openBool, hasOpenBool := metadata["storeOpen"].(bool)
+	return simClock{
+		Day:       day,
+		Hour:      hour,
+		Minute:    minute,
+		Label:     label,
+		Phase:     phase,
+		StoreOpen: (hasOpenNumber && openNumber == 1) || (hasOpenBool && openBool),
+	}
+}
+
 func inventory(events []opsEvent) []inventoryItem {
 	stock := map[string]inventoryItem{
-		"prod-rabbit-hay":         {ID: "prod-rabbit-hay", Name: "Feno premium", StockQty: 6, Price: 3490},
-		"prod-flea-combo":         {ID: "prod-flea-combo", Name: "Combo antipulgas", StockQty: 8, Price: 7990},
-		"prod-dog-food-sensitive": {ID: "prod-dog-food-sensitive", Name: "Racao sensivel 10kg", StockQty: 12, Price: 18990},
-		"prod-cat-litter":         {ID: "prod-cat-litter", Name: "Areia biodegradavel", StockQty: 25, Price: 4990},
+		"prod-rabbit-hay":              {ID: "prod-rabbit-hay", Name: "Feno premium", StockQty: 42, Price: 3490},
+		"prod-flea-combo":              {ID: "prod-flea-combo", Name: "Combo antipulgas", StockQty: 48, Price: 7990},
+		"prod-dog-food-sensitive":      {ID: "prod-dog-food-sensitive", Name: "Racao sensivel 10kg", StockQty: 72, Price: 18990},
+		"prod-cat-litter":              {ID: "prod-cat-litter", Name: "Areia biodegradavel", StockQty: 120, Price: 4990},
+		"prod-medication-post-consult": {ID: "prod-medication-post-consult", Name: "Medicacao pos-consulta", StockQty: 40, Price: 12990},
+		"prod-toy-rope":                {ID: "prod-toy-rope", Name: "Brinquedo corda reforcada", StockQty: 64, Price: 3990},
 	}
 	for _, event := range events {
-		product, ok := event.Metadata["product"].(string)
-		if !ok {
-			continue
+		key, ok := event.Metadata["productId"].(string)
+		if !ok || stock[key].ID == "" {
+			product, hasProduct := event.Metadata["product"].(string)
+			if !hasProduct {
+				continue
+			}
+			key = productKey(stock, product)
+			if key == "" {
+				continue
+			}
 		}
 		delta, ok := number(event.Metadata["stockDelta"])
 		if !ok {
 			continue
 		}
-		for key, item := range stock {
-			if strings.Contains(product, item.Name) || strings.Contains(item.Name, strings.Split(product, " ")[0]) {
-				item.StockQty += delta
-				stock[key] = item
-				break
-			}
-		}
+		item := stock[key]
+		item.StockQty += delta
+		stock[key] = item
 	}
 	return []inventoryItem{
-		stock["prod-rabbit-hay"],
-		stock["prod-flea-combo"],
 		stock["prod-dog-food-sensitive"],
 		stock["prod-cat-litter"],
+		stock["prod-flea-combo"],
+		stock["prod-medication-post-consult"],
+		stock["prod-toy-rope"],
+		stock["prod-rabbit-hay"],
 	}
+}
+
+func productKey(stock map[string]inventoryItem, product string) string {
+	normalized := strings.ToLower(product)
+	for key, item := range stock {
+		first := strings.Split(strings.ToLower(item.Name), " ")[0]
+		if strings.Contains(normalized, strings.ToLower(item.Name)) || strings.Contains(normalized, first) {
+			return key
+		}
+	}
+	return ""
 }
 
 func number(value any) (int, bool) {

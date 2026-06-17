@@ -299,7 +299,7 @@ describe('ops roles', () => {
     expect(store.messages.every((message) => message.status === 'read')).toBe(true);
   });
 
-  test('runs balanced ticks across operational groups and roles', async () => {
+  test('runs clocked ticks across schedule and open-store operations', async () => {
     const store = new MemoryOpsStore();
     const service = new OpsService(store);
 
@@ -307,16 +307,45 @@ describe('ops roles', () => {
       await service.startRole(role, { chatId: `${role}@chat`, instanceId: 'inst', displayName: role });
     }
 
+    const ownerArrival = await service.runTick();
+    const staffArrival = await service.runTick();
     const tick = await service.runTick();
     const groups = new Set(tick.events.map((event) => event.metadata.group));
     const messageRoles = new Set(tick.messages.map((message) => message.role));
     const snapshot = await service.snapshot(6);
 
+    expect(ownerArrival.events.map((event) => event.kind)).toEqual(['owner_arrival']);
+    expect(staffArrival.events.map((event) => event.kind)).toEqual(['staff_arrival']);
     expect(tick.events).toHaveLength(4);
-    expect(groups).toEqual(new Set(['retail_inventory', 'clinic', 'adoption', 'delivery_ops']));
-    expect(messageRoles).toEqual(new Set(['owner', 'vet', 'clerk', 'delivery', 'pet_owner', 'pet_adopter']));
+    expect(groups).toEqual(new Set(['schedule', 'retail_inventory', 'clinic', 'adoption']));
+    expect(messageRoles).toEqual(new Set(['owner', 'vet', 'clerk', 'pet_owner', 'pet_adopter']));
     expect(snapshot.events.length).toBeGreaterThan(0);
     expect(snapshot.subscriptions).toHaveLength(6);
+  });
+
+  test('generates delivery only after owner detects low stock', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store, 'low-stock-seed');
+
+    for (const role of ['owner', 'clerk', 'delivery'] as const) {
+      await service.startRole(role, { chatId: `${role}@chat`, instanceId: 'inst', displayName: role });
+    }
+
+    let deliveryTick = null as Awaited<ReturnType<OpsService['runTick']>> | null;
+    for (let i = 0; i < 140; i += 1) {
+      const tick = await service.runTick();
+      if (tick.events.some((event) => event.kind === 'delivery_restock')) {
+        deliveryTick = tick;
+        break;
+      }
+    }
+
+    expect(deliveryTick).not.toBeNull();
+    expect(deliveryTick?.events.map((event) => event.kind)).toContain('owner_reorder');
+    expect(deliveryTick?.events.map((event) => event.kind)).toContain('delivery_restock');
+    const restock = deliveryTick?.events.find((event) => event.kind === 'delivery_restock');
+    expect(restock?.metadata.stockDelta).toBeGreaterThan(0);
+    expect(deliveryTick?.messages.map((message) => message.role)).toContain('delivery');
   });
 
   test('selects the same deterministic tick for the same seed and state', async () => {
