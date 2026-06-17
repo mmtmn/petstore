@@ -1,119 +1,120 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
   <title id="title">Arquitetura Pet Store WhatsApp Agent</title>
-  <desc id="desc">Mapa de componentes mostrando WhatsApp, Omni, NATS, Genie, provider LLM, ferramentas Pet Store, bancos e dashboard.</desc>
+  <desc id="desc">Mapa de sistema mostrando WhatsApp, Omni, NATS, Genie, provider LLM, guardrails, ferramentas, bancos e dashboard.</desc>
   <defs>
     <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,10 L11,5 z" fill="#2a3848"/>
+      <path d="M0,0 L0,10 L11,5 z" fill="#263445"/>
     </marker>
     <marker id="arrow-soft" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,10 L11,5 z" fill="#6a7a8f"/>
+      <path d="M0,0 L0,10 L11,5 z" fill="#62758a"/>
     </marker>
-    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
-      <stop offset="0" stop-color="#fffdf8"/>
-      <stop offset="1" stop-color="#eef5ef"/>
-    </linearGradient>
     <style>
-      .title { font: 800 30px Arial, sans-serif; fill: #16202a; }
-      .subtitle { font: 500 15px Arial, sans-serif; fill: #526174; }
-      .section { font: 800 13px Arial, sans-serif; letter-spacing: .7px; text-transform: uppercase; fill: #526174; }
-      .card { stroke: #223142; stroke-width: 3; rx: 16; }
-      .card-soft { fill: #fffdf8; stroke: #c8d2dc; stroke-width: 2; rx: 14; }
-      .card-title { font: 800 18px Arial, sans-serif; fill: #16202a; }
-      .card-text { font: 600 13px Arial, sans-serif; fill: #526174; }
-      .label { font: 700 12px Arial, sans-serif; fill: #2a3848; }
-      .small { font: 600 11px Arial, sans-serif; fill: #526174; }
-      .pipe { fill: none; stroke: #2a3848; stroke-width: 4; marker-end: url(#arrow); }
-      .soft-pipe { fill: none; stroke: #6a7a8f; stroke-width: 3; stroke-dasharray: 7 7; marker-end: url(#arrow-soft); }
-      .bus { fill: #243448; stroke: #0f1720; stroke-width: 4; }
-      .pill { fill: #f7efe1; stroke: #d7a94f; stroke-width: 2; rx: 19; }
-      .pill-text { font: 800 12px Arial, sans-serif; fill: #805b17; }
+      .bg { fill: #f7faf6; }
+      .panel { fill: #ffffff; stroke: #d6dfd7; stroke-width: 2; rx: 22; }
+      .panel-alt { fill: #fffaf0; stroke: #ead7aa; stroke-width: 2; rx: 22; }
+      .title { font: 800 30px Arial, sans-serif; fill: #172230; }
+      .subtitle { font: 500 15px Arial, sans-serif; fill: #536478; }
+      .lane { font: 800 13px Arial, sans-serif; fill: #536478; text-transform: uppercase; }
+      .card { stroke: #263445; stroke-width: 3; rx: 14; }
+      .card-light { fill: #ffffff; stroke: #b8c7d6; stroke-width: 2; rx: 14; }
+      .card-title { font: 800 18px Arial, sans-serif; fill: #172230; }
+      .card-text { font: 600 13px Arial, sans-serif; fill: #536478; }
+      .tiny { font: 700 11px Arial, sans-serif; fill: #536478; }
+      .arrow { fill: none; stroke: #263445; stroke-width: 3.5; marker-end: url(#arrow); }
+      .arrow-soft { fill: none; stroke: #62758a; stroke-width: 2.5; stroke-dasharray: 8 7; marker-end: url(#arrow-soft); }
+      .bus { fill: #26384c; stroke: #101923; stroke-width: 3; rx: 16; }
+      .bus-title { font: 800 18px Arial, sans-serif; fill: #ffffff; }
+      .bus-text { font: 600 12px Arial, sans-serif; fill: #cad6e3; }
+      .tag { fill: #f5ead0; stroke: #d8a84f; stroke-width: 2; rx: 14; }
+      .tag-text { font: 800 12px Arial, sans-serif; fill: #765419; }
+      .note { fill: #eef4fb; stroke: #c4d4e4; stroke-width: 1.5; rx: 12; }
+      .note-text { font: 700 12px Arial, sans-serif; fill: #536478; }
     </style>
   </defs>
 
-  <rect width="1200" height="760" fill="url(#bg)"/>
-  <text class="title" x="56" y="52">Arquitetura Pet Store</text>
-  <text class="subtitle" x="56" y="78">WhatsApp real, Omni como ponte de canal, Genie como orquestrador e ferramentas com dados persistidos.</text>
+  <rect class="bg" width="1200" height="760"/>
 
-  <text class="section" x="56" y="130">Entrada e entrega</text>
-  <rect class="card" x="56" y="152" width="198" height="106" fill="#7ab86d"/>
-  <text class="card-title" x="84" y="190">Cliente WhatsApp</text>
-  <text class="card-text" x="84" y="216">texto, nome e telefone</text>
-  <text class="card-text" x="84" y="237">somente suporte da loja</text>
+  <text class="title" x="52" y="56">Arquitetura Pet Store</text>
+  <text class="subtitle" x="52" y="82">WhatsApp real com Omni, orquestração Genie e ferramentas que consultam ou alteram dados persistidos.</text>
 
-  <rect class="card" x="336" y="152" width="228" height="106" fill="#7fc6df"/>
-  <text class="card-title" x="364" y="190">Omni + Baileys</text>
-  <text class="card-text" x="364" y="216">instância WhatsApp</text>
-  <text class="card-text" x="364" y="237">normalização e resposta</text>
+  <rect class="panel" x="36" y="112" width="1128" height="188"/>
+  <text class="lane" x="62" y="146">1. Canal e orquestração</text>
 
-  <path class="pipe" d="M254 205 C288 205 302 205 336 205"/>
-  <text class="label" x="268" y="188">mensagem recebida</text>
+  <rect class="card" x="62" y="170" width="178" height="86" fill="#7bbf72"/>
+  <text class="card-title" x="90" y="203">Cliente</text>
+  <text class="card-text" x="90" y="226">WhatsApp texto</text>
+  <text class="card-text" x="90" y="245">suporte da loja</text>
 
-  <rect class="bus" x="446" y="320" width="308" height="70" rx="18"/>
-  <text x="600" y="348" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="800" fill="#fffdf8">NATS / Turnos Omni</text>
-  <text x="600" y="371" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" font-weight="600" fill="#c9d4e0">eventos, sessão por chat e reply channel</text>
+  <rect class="card" x="284" y="170" width="178" height="86" fill="#7fc9df"/>
+  <text class="card-title" x="312" y="203">Omni</text>
+  <text class="card-text" x="312" y="226">Baileys</text>
+  <text class="card-text" x="312" y="245">normaliza e entrega</text>
 
-  <path class="pipe" d="M450 258 C450 284 500 290 518 320"/>
-  <text class="label" x="396" y="296">evento normalizado</text>
+  <rect class="bus" x="506" y="170" width="190" height="86"/>
+  <text class="bus-title" x="601" y="203" text-anchor="middle">NATS / Turnos</text>
+  <text class="bus-text" x="601" y="226" text-anchor="middle">eventos Omni</text>
+  <text class="bus-text" x="601" y="245" text-anchor="middle">sessão por chat</text>
 
-  <text class="section" x="686" y="130">Orquestração</text>
-  <rect class="card" x="686" y="152" width="218" height="106" fill="#9f7bea"/>
-  <text class="card-title" x="714" y="190">Genie Agent</text>
-  <text class="card-text" x="714" y="216">petcare-concierge</text>
-  <text class="card-text" x="714" y="237">sessão + memória do chat</text>
+  <rect class="card" x="740" y="170" width="178" height="86" fill="#9c7bea"/>
+  <text class="card-title" x="768" y="203">Genie Agent</text>
+  <text class="card-text" x="768" y="226">petcare-concierge</text>
+  <text class="card-text" x="768" y="245">contexto do chat</text>
 
-  <rect class="card" x="960" y="152" width="184" height="106" fill="#f0cf58"/>
-  <text class="card-title" x="988" y="190">Provider LLM</text>
-  <text class="card-text" x="988" y="216">Codex / Claude Code</text>
-  <text class="card-text" x="988" y="237">resposta final assistida</text>
+  <rect class="card" x="962" y="170" width="176" height="86" fill="#f1cf5b"/>
+  <text class="card-title" x="990" y="203">Provider LLM</text>
+  <text class="card-text" x="990" y="226">Codex / Claude Code</text>
+  <text class="card-text" x="990" y="245">quando necessário</text>
 
-  <path class="pipe" d="M754 320 C782 286 782 268 782 258"/>
-  <text class="label" x="768" y="298">spawn/retoma sessão</text>
-  <path class="pipe" d="M904 205 C930 205 936 205 960 205"/>
-  <text class="label" x="914" y="188">raciocínio quando necessário</text>
+  <path class="arrow" d="M240 213 L284 213"/>
+  <path class="arrow" d="M462 213 L506 213"/>
+  <path class="arrow" d="M696 213 L740 213"/>
+  <path class="arrow" d="M918 213 L962 213"/>
 
-  <text class="section" x="56" y="444">Segurança antes do modelo</text>
-  <rect class="card-soft" x="56" y="466" width="310" height="142"/>
-  <text class="card-title" x="84" y="500">whatsapp-turn</text>
-  <text class="card-text" x="84" y="526">texto apenas</text>
-  <text class="card-text" x="84" y="548">bloqueio de prompt injection</text>
-  <text class="card-text" x="84" y="570">deduplicação por mensagem</text>
-  <text class="card-text" x="84" y="592">evento visual quando aplicável</text>
+  <rect class="note" x="330" y="266" width="540" height="22"/>
+  <text class="note-text" x="600" y="282" text-anchor="middle">Resposta final: Genie publica no reply channel e Omni entrega ao WhatsApp</text>
 
-  <path class="pipe" d="M518 390 C452 432 398 462 366 504"/>
-  <text class="label" x="386" y="442">guarda determinístico</text>
+  <rect class="panel-alt" x="36" y="330" width="1128" height="252"/>
+  <text class="lane" x="62" y="364">2. Segurança, ferramentas e dados</text>
 
-  <text class="section" x="438" y="444">Capacidades reais</text>
-  <rect class="card-soft" x="438" y="466" width="326" height="142"/>
-  <text class="card-title" x="466" y="500">Ferramentas Pet Store</text>
-  <text class="card-text" x="466" y="526">CLI, HTTP API e MCP</text>
-  <text class="card-text" x="466" y="548">estoque, reserva, adoção</text>
-  <text class="card-text" x="466" y="570">triagem veterinária e agenda</text>
-  <text class="card-text" x="466" y="592">ações persistidas</text>
+  <rect class="card-light" x="72" y="394" width="252" height="126"/>
+  <text class="card-title" x="100" y="428">whatsapp-turn</text>
+  <text class="card-text" x="100" y="454">texto apenas</text>
+  <text class="card-text" x="100" y="476">bloqueio de injection</text>
+  <text class="card-text" x="100" y="498">dedupe por mensagem</text>
 
-  <path class="pipe" d="M686 390 C670 422 636 444 614 466"/>
-  <text class="label" x="648" y="430">tool calls</text>
-  <path class="soft-pipe" d="M438 532 C396 532 388 532 366 532"/>
-  <text class="small" x="374" y="520">resultado seguro</text>
+  <rect class="card-light" x="366" y="394" width="252" height="126"/>
+  <text class="card-title" x="394" y="428">Ferramentas</text>
+  <text class="card-text" x="394" y="454">CLI, HTTP API e MCP</text>
+  <text class="card-text" x="394" y="476">estoque e reservas</text>
+  <text class="card-text" x="394" y="498">adoção e veterinária</text>
 
-  <rect class="card-soft" x="826" y="466" width="318" height="142"/>
-  <text class="card-title" x="854" y="500">Persistência e Dashboard</text>
-  <text class="card-text" x="854" y="526">SQLite: catálogo e reservas</text>
-  <text class="card-text" x="854" y="548">Postgres: simulação e eventos</text>
-  <text class="card-text" x="854" y="570">Go sim-api + Next.js canvas</text>
-  <text class="card-text" x="854" y="592">Nginx/TLS em produção</text>
+  <rect class="card-light" x="660" y="394" width="226" height="126"/>
+  <text class="card-title" x="688" y="428">Persistência</text>
+  <text class="card-text" x="688" y="454">SQLite: domínio</text>
+  <text class="card-text" x="688" y="476">Postgres: eventos</text>
+  <text class="card-text" x="688" y="498">rate limit WhatsApp</text>
 
-  <path class="pipe" d="M764 538 C794 538 802 538 826 538"/>
-  <text class="label" x="770" y="520">dados reais</text>
+  <rect class="card-light" x="928" y="394" width="206" height="126"/>
+  <text class="card-title" x="956" y="428">Dashboard</text>
+  <text class="card-text" x="956" y="454">Go sim-api</text>
+  <text class="card-text" x="956" y="476">Next.js canvas 2D</text>
+  <text class="card-text" x="956" y="498">Nginx/TLS em prod</text>
 
-  <path class="soft-pipe" d="M438 584 C350 646 220 654 156 608"/>
-  <text class="small" x="205" y="648">resposta profissional se bloquear</text>
-  <path class="pipe" d="M600 390 C540 650 210 662 155 258"/>
-  <text class="label" x="256" y="686">resposta final volta pelo Omni ao WhatsApp</text>
+  <path class="arrow" d="M829 256 L829 314 L198 314 L198 394"/>
+  <text class="tiny" x="440" y="329">primeira ação do agente antes de responder</text>
+  <path class="arrow" d="M324 457 L366 457"/>
+  <path class="arrow" d="M618 457 L660 457"/>
+  <path class="arrow" d="M886 457 L928 457"/>
 
-  <rect class="pill" x="56" y="682" width="284" height="38"/>
-  <text class="pill-text" x="198" y="706" text-anchor="middle">Canal: WhatsApp + Omni</text>
-  <rect class="pill" x="376" y="682" width="262" height="38"/>
-  <text class="pill-text" x="507" y="706" text-anchor="middle">Orquestração: Genie</text>
-  <rect class="pill" x="674" y="682" width="470" height="38"/>
-  <text class="pill-text" x="909" y="706" text-anchor="middle">Produto: ferramentas, bancos, simulação e dashboard</text>
+  <rect class="panel" x="36" y="612" width="1128" height="82"/>
+  <text class="lane" x="62" y="644">3. Controles importantes</text>
+
+  <rect class="tag" x="62" y="660" width="225" height="24"/>
+  <text class="tag-text" x="174" y="677" text-anchor="middle">WhatsApp support-only</text>
+  <rect class="tag" x="315" y="660" width="220" height="24"/>
+  <text class="tag-text" x="425" y="677" text-anchor="middle">dados reais, não prompt fixo</text>
+  <rect class="tag" x="563" y="660" width="225" height="24"/>
+  <text class="tag-text" x="675" y="677" text-anchor="middle">rate limit no backend</text>
+  <rect class="tag" x="816" y="660" width="318" height="24"/>
+  <text class="tag-text" x="975" y="677" text-anchor="middle">simulação determinística e auditável</text>
 </svg>
