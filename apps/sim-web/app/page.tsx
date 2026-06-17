@@ -1,10 +1,15 @@
 'use client';
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { SimulationCanvas } from '../components/SimulationCanvas';
 
 type Role = 'owner' | 'vet' | 'clerk' | 'delivery' | 'pet_owner' | 'pet_adopter';
+
+interface NullableString {
+  String: string;
+  Valid: boolean;
+}
 
 interface Report {
   revenueCents: number;
@@ -18,6 +23,8 @@ interface Report {
 interface EventItem {
   id: string;
   kind: string;
+  actorRole?: NullableString;
+  actorName?: NullableString;
   severity: string;
   amountCents: number;
   summary: string;
@@ -32,6 +39,15 @@ interface MessageItem {
   body: string;
   status: string;
   createdAt: string;
+}
+
+interface SubscriptionItem {
+  id: string;
+  role: Role;
+  displayName: string;
+  status: string;
+  activationCode: string;
+  updatedAt: string;
 }
 
 interface Actor {
@@ -57,6 +73,7 @@ interface SimState {
   report: Report;
   events: EventItem[];
   messages: MessageItem[];
+  subscriptions: SubscriptionItem[];
   actors: Actor[];
   inventory: InventoryItem[];
   clock: {
@@ -82,6 +99,45 @@ const labels: Record<Role, string> = {
   pet_adopter: 'Adotante',
 };
 
+const profileInfo: Record<Role, { title: string; schedule: string; focus: string; notes: string[] }> = {
+  owner: {
+    title: 'Operação e caixa',
+    schedule: 'Chega 07:00, abre antes da equipe e sai por último depois das 20:00.',
+    focus: 'Relatórios, finanças, escala, contratação, demissão e negociação com fornecedores.',
+    notes: ['Recebe alertas de estoque baixo.', 'Acompanha todas as ações humanas e do WhatsApp.', 'Mantém a loja em operação mesmo quando está fechada para clientes.'],
+  },
+  vet: {
+    title: 'Clínica veterinária',
+    schedule: 'Chega 08:00, atende de 09:00 a 18:00 e fecha prontuários no fim do dia.',
+    focus: 'Consultas, triagem, medicação, cirurgia, retornos e avaliação de adoção.',
+    notes: ['Pedidos fora do horário ficam pendentes.', 'Aprova adotantes quando os critérios fazem sentido.', 'Usa estoque clínico quando há consulta.'],
+  },
+  clerk: {
+    title: 'Loja e caixa',
+    schedule: 'Chega 08:00, opera caixa durante o expediente e fecha vendas às 19:00.',
+    focus: 'Vendas, reservas, prateleiras, inventário e retirada de pedidos.',
+    notes: ['Recebe pedidos de WhatsApp com produto e horário.', 'Atualiza baixa de estoque quando a retirada é confirmada.', 'Ajuda no recebimento de entregas.'],
+  },
+  delivery: {
+    title: 'Fornecedor e entrega',
+    schedule: 'Entra sob demanda quando o owner autoriza reposição por estoque baixo.',
+    focus: 'Negocia entrega, dirige até a loja, descarrega pacotes e pode atrasar.',
+    notes: ['Não aparece quando não há entrega ativa.', 'Reposição só acontece após consumo real de estoque.', 'Custos entram no caixa da loja.'],
+  },
+  pet_owner: {
+    title: 'Cliente com pet',
+    schedule: 'Aparece durante compras, retiradas agendadas ou visitas veterinárias.',
+    focus: 'Compra produtos, agenda consulta e acompanha o próprio pet.',
+    notes: ['WhatsApp cria uma identidade estável por telefone.', 'Horários fora do expediente ficam pendentes.', 'O mesmo cliente mantém a mesma aparência no mapa.'],
+  },
+  pet_adopter: {
+    title: 'Adotante',
+    schedule: 'Participa de triagem e visita a área de adoção quando há processo ativo.',
+    focus: 'Escolhe pet, passa por avaliação do vet e recebe aprovação ou recusa.',
+    notes: ['Animais ficam visíveis até serem adotados.', 'Critérios consideram quantidade de pets e histórico de cuidado.', 'Processos aprovados geram receita simbólica de adoção.'],
+  },
+};
+
 function money(cents: number): string {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
 }
@@ -94,9 +150,48 @@ function messageBody(body: string): string {
   return body.replace(/^\[[^\]]+\]\s*/, '').trim();
 }
 
+function roleFromEvent(event: EventItem): Role | null {
+  const role = event.actorRole?.Valid ? event.actorRole.String : null;
+  return roles.includes(role as Role) ? (role as Role) : null;
+}
+
+function eventMatchesRole(event: EventItem, role: Role): boolean {
+  return roleFromEvent(event) === role || event.metadata.targetRole === role;
+}
+
 function eventGroup(event: EventItem): string {
   const group = event.metadata.group;
   return typeof group === 'string' ? group.replace('_', '/') : 'manual';
+}
+
+function statusText(status: string): string {
+  if (status === 'manual') return 'interação humana';
+  if (status === 'retail_inventory') return 'loja e estoque';
+  if (status === 'clinic') return 'clínica';
+  if (status === 'adoption') return 'adoção';
+  if (status === 'delivery_ops') return 'entrega';
+  if (status === 'schedule') return 'rotina';
+  return status || 'sem atividade recente';
+}
+
+function scheduleState(role: Role, state: SimState | null): string {
+  if (!state) return 'sincronizando';
+  const hour = state.clock.hour;
+  if (role === 'owner') {
+    if (hour >= 7 && hour <= 20) return 'na loja';
+    return 'plantão remoto';
+  }
+  if (role === 'vet' || role === 'clerk') {
+    if (hour >= 8 && hour <= 19) return 'em turno';
+    return 'fora de turno';
+  }
+  if (role === 'delivery') return 'sob demanda';
+  if (role === 'pet_owner') return 'cliente rotativo';
+  return 'triagem sob demanda';
+}
+
+function eventTime(value: string): string {
+  return new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date(value));
 }
 
 async function post(path: string, body?: unknown): Promise<void> {
@@ -110,11 +205,8 @@ async function post(path: string, body?: unknown): Promise<void> {
 
 export default function Home() {
   const [state, setState] = useState<SimState | null>(null);
-  const [selectedRole, setSelectedRole] = useState<Role>('owner');
-  const [message, setMessage] = useState('');
-  const [targetRole, setTargetRole] = useState<Role>('clerk');
+  const [selectedProfile, setSelectedProfile] = useState<Role | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const autoAdvanceRef = useRef({ key: '', inFlight: false });
 
   async function load() {
@@ -143,32 +235,19 @@ export default function Home() {
       .slice(0, 10);
   }, [state]);
 
-  async function runCommand(command: () => Promise<void>) {
-    setBusy(true);
-    setError(null);
-    try {
-      await command();
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function submitAction(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    await runCommand(() =>
-      post('/api/action', {
-        role: selectedRole,
-        actorName: roleLabel(selectedRole),
-        action: message || 'interagir com a simulação',
-        targetRole,
-        message,
-      }),
-    );
-    setMessage('');
-  }
+  const selectedActor = useMemo(() => state?.actors.find((actor) => actor.role === selectedProfile) ?? null, [selectedProfile, state]);
+  const selectedSubscription = useMemo(
+    () => state?.subscriptions.find((subscription) => subscription.role === selectedProfile && subscription.status === 'active') ?? null,
+    [selectedProfile, state],
+  );
+  const selectedActions = useMemo(() => {
+    if (!selectedProfile) return [];
+    return (state?.events ?? []).filter((event) => eventMatchesRole(event, selectedProfile)).slice(0, 8);
+  }, [selectedProfile, state]);
+  const selectedTasks = useMemo(() => {
+    if (!selectedProfile) return [];
+    return latestMessages.filter((item) => item.role === selectedProfile).slice(0, 5);
+  }, [latestMessages, selectedProfile]);
 
   async function autoAdvance(chainKey: string) {
     const current = autoAdvanceRef.current;
@@ -211,40 +290,108 @@ export default function Home() {
             <span>Despesas {state ? money(Math.abs(state.report.expenseCents)) : '...'}</span>
           </div>
 
-          <form className="panel control" onSubmit={submitAction}>
-            <div className="roles">
-              {roles.map((role) => (
-                <button
-                  type="button"
-                  key={role}
-                  className={selectedRole === role ? 'selected' : ''}
-                  onClick={() => setSelectedRole(role)}
-                >
-                  {roleLabel(role)}
-                </button>
-              ))}
+          <div className="panel roster">
+            <p className="eyebrow">Equipe e pessoas</p>
+            <div className="profile-list">
+              {roles.map((role) => {
+                const actor = state?.actors.find((item) => item.role === role);
+                const name = actor?.name && actor.name !== roleLabel(role) ? actor.name : roleLabel(role);
+                return (
+                  <button type="button" className="profile-button" key={role} onClick={() => setSelectedProfile(role)}>
+                    <span>
+                      <strong>{name}</strong>
+                      <small>{profileInfo[role].title}</small>
+                    </span>
+                    <em>{statusText(actor?.status ?? '')}</em>
+                  </button>
+                );
+              })}
             </div>
-            <label>
-              Mensagem para
-              <select value={targetRole} onChange={(event) => setTargetRole(event.target.value as Role)}>
-                {roles.map((role) => (
-                  <option key={role} value={role}>
-                    {roleLabel(role)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <textarea
-              value={message}
-              onChange={(event) => setMessage(event.target.value)}
-              placeholder="Ex: aprovar entrega de medicamentos e avisar o caixa"
-            />
-            <button disabled={busy} type="submit">
-              Agir como {roleLabel(selectedRole)}
-            </button>
-          </form>
+          </div>
         </aside>
       </section>
+
+      {selectedProfile && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setSelectedProfile(null)}>
+          <section
+            aria-modal="true"
+            className="profile-modal"
+            role="dialog"
+            aria-label={`Perfil de ${selectedActor?.name ?? roleLabel(selectedProfile)}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header>
+              <div>
+                <p className="eyebrow">{profileInfo[selectedProfile].title}</p>
+                <h2>{selectedActor?.name ?? roleLabel(selectedProfile)}</h2>
+              </div>
+              <button type="button" className="icon-button" aria-label="Fechar" onClick={() => setSelectedProfile(null)}>
+                ×
+              </button>
+            </header>
+
+            <div className="profile-grid">
+              <div>
+                <p className="eyebrow">Agenda</p>
+                <strong>{scheduleState(selectedProfile, state)}</strong>
+                <span>{profileInfo[selectedProfile].schedule}</span>
+              </div>
+              <div>
+                <p className="eyebrow">Situação</p>
+                <strong>{statusText(selectedActor?.status ?? '')}</strong>
+                <span>
+                  {selectedSubscription
+                    ? `WhatsApp ativo: ${selectedSubscription.displayName} (${selectedSubscription.activationCode})`
+                    : 'Sem WhatsApp ativo conectado a este papel.'}
+                </span>
+              </div>
+            </div>
+
+            <div className="profile-section">
+              <p className="eyebrow">Informações úteis</p>
+              <p>{profileInfo[selectedProfile].focus}</p>
+              <ul>
+                {profileInfo[selectedProfile].notes.map((note) => (
+                  <li key={note}>{note}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="profile-section">
+              <p className="eyebrow">Ações recentes</p>
+              <div className="profile-feed">
+                {selectedActions.length > 0 ? (
+                  selectedActions.map((event) => (
+                    <article key={event.id}>
+                      <span>{eventTime(event.createdAt)}</span>
+                      <strong>{event.summary}</strong>
+                    </article>
+                  ))
+                ) : (
+                  <p className="empty">Nenhuma ação recente para este perfil.</p>
+                )}
+              </div>
+            </div>
+
+            <div className="profile-section">
+              <p className="eyebrow">Tarefas abertas</p>
+              <div className="profile-feed">
+                {selectedTasks.length > 0 ? (
+                  selectedTasks.map((task) => (
+                    <article key={task.id}>
+                      <span>{eventTime(task.createdAt)}</span>
+                      <strong>{task.title}</strong>
+                      <small>{messageBody(task.body)}</small>
+                    </article>
+                  ))
+                ) : (
+                  <p className="empty">Nenhuma tarefa aberta para este perfil.</p>
+                )}
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
 
       <section className="columns">
         <div className="panel">
