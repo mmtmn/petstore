@@ -34,8 +34,6 @@ Ele usa:
 
 ## Arquitetura
 
-![Arquitetura Pet Store WhatsApp Agent](docs/architecture.svg)
-
 Leia também o guia detalhado [Deep Dive: Genie, Omni E WhatsApp](docs/genie-omni-deep-dive.md). Ele explica canais, instâncias, provider `nats-genie`, NATS, bridge do Genie, turnos, comandos e troubleshooting para quem nunca usou essas ferramentas.
 
 Fluxo resumido:
