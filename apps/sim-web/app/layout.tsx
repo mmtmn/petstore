@@ -5,7 +5,12 @@ export const metadata: Metadata = {
   title: 'Pet Store loves you! ❤️',
   description: 'Simulação determinística de uma loja para animais de estimação',
   icons: {
-    icon: '/favicon.svg',
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/petstore-icon-192.png', type: 'image/png', sizes: '192x192' },
+    ],
+    shortcut: '/favicon.ico',
+    apple: '/apple-touch-icon.png',
   },
 };
 
