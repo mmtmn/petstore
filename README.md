@@ -320,6 +320,7 @@ bun run petcare -- ops-whatsapp-interaction --message "vou buscar agora" --chat-
 - Deep dive Genie/Omni: [docs/genie-omni-deep-dive.md](docs/genie-omni-deep-dive.md)
 - Operação em produção: [docs/production.md](docs/production.md)
 - Auditoria de segurança e riscos: [docs/security-audit.md](docs/security-audit.md)
+- Rate limiting do backend: [docs/rate-limiting.md](docs/rate-limiting.md)
 - Estratégia de testes: [docs/testing.md](docs/testing.md)
 - Decisões de arquitetura: [docs/architecture.md](docs/architecture.md)
 - Histórico de desenvolvimento e produção: [docs/development-history.md](docs/development-history.md)

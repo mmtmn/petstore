@@ -121,6 +121,8 @@ Estado atual:
 - Units systemd usam `NoNewPrivileges=true`, `PrivateTmp=true`, `ProtectSystem=full` e `ReadWritePaths=/opt/petstore` quando possível.
 - Rate limit de aplicação ativo na API HTTP TypeScript, na API Go da simulação e no fluxo WhatsApp persistido em Postgres.
 
+Políticas e variáveis de limite: [rate-limiting.md](rate-limiting.md).
+
 Lacunas atuais da demo pública: dashboard/API sem autenticação própria e logs sem redaction estruturada.
 
 O contexto histórico dos problemas encontrados antes e depois do hardening está em [development-history.md](development-history.md).

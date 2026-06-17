@@ -71,6 +71,12 @@ Essa regra fica principalmente em `src/ops/service.ts`. A escolha da cadeia visu
 - Pendências de WhatsApp usam eventos recentes em ordem decrescente e um `Set` de `continuedFromEventId` para ignorar pedidos já resolvidos.
 - O canvas seleciona a cadeia ativa por `tickId`; eventos WhatsApp recentes só tomam a cena se forem jornadas acionáveis.
 
+## Rate Limiting
+
+O backend aplica rate limit na API TypeScript, na API Go da simulação e no fluxo WhatsApp. APIs usam janela fixa por cliente HTTP e o WhatsApp usa contador persistido em Postgres por chat, adequado ao fluxo em que cada turno pode rodar em processo separado.
+
+Detalhes de limites, variáveis e testes ficam em [rate-limiting.md](rate-limiting.md).
+
 ## Genie E Omni
 
 Veja o guia completo em [genie-omni-deep-dive.md](genie-omni-deep-dive.md).

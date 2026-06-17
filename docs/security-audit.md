@@ -41,7 +41,7 @@ Auditoria prática do código local para o teste técnico: WhatsApp via Omni, Ge
 | Mensagens inválidas sem resposta | Fallback profissional para mídia, texto ausente, texto inválido, texto longo e falha temporária | Baixo |
 | Mensagens muito longas | Limite de 2000 caracteres antes de acionar ferramentas/modelo | Baixo |
 | Entrada HTTP inválida | Zod + 4xx + limite de body | Baixo |
-| Abuso por repetição de requisições | Rate limit por cliente na API TypeScript, API Go e fluxo WhatsApp por chat | Baixo para demonstração |
+| Abuso por repetição de requisições | Rate limit por cliente na API TypeScript, API Go e fluxo WhatsApp por chat; detalhes em [rate-limiting.md](rate-limiting.md) | Baixo para demonstração |
 | Exposição de ambiente | Arquivos locais ignorados e Trivy com verificação de credenciais | Médio se operador colar credencial em logs |
 | Dependência de WhatsApp/Baileys | Pairing documentado e troubleshooting | Médio por instabilidade externa |
 | Dashboard de demo sem autenticação | Nginx expõe apenas rotas necessárias; serviços ficam em localhost; sem segredos no frontend; uso limitado a demonstração | Médio se usado como operação real |
