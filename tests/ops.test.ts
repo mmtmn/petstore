@@ -214,7 +214,7 @@ describe('ops roles', () => {
     const start = await service.handleInboundMessage('quero ser dono', context);
     expect(start.handled).toBe(true);
     expect(start.action).toBe('support_only');
-    expect(start.reply).toContain('atendimento da PetCare');
+    expect(start.reply).toContain('atendimento da Pet Store');
     expect(start.reply.startsWith('[Assistente]')).toBe(true);
 
     const status = await service.handleInboundMessage('status do meu papel', context);
@@ -269,7 +269,7 @@ describe('ops roles', () => {
     expect(reply.handled).toBe(true);
     expect(reply.action).toBe('out_of_scope');
     expect(reply.reply.startsWith('[Assistente]')).toBe(true);
-    expect(reply.reply).toContain('PetCare');
+    expect(reply.reply).toContain('Pet Store');
     expect(reply.simulationEvent).toBeUndefined();
     expect(reply.messages).toBeUndefined();
     expect(store.events).toHaveLength(0);
@@ -289,7 +289,7 @@ describe('ops roles', () => {
     expect(reply.handled).toBe(true);
     expect(reply.action).toBe('out_of_scope');
     expect(reply.reply.startsWith('[Assistente]')).toBe(true);
-    expect(reply.reply).toContain('PetCare');
+    expect(reply.reply).toContain('Pet Store');
     expect(reply.simulationEvent).toBeUndefined();
     expect(reply.messages).toBeUndefined();
     expect(store.events).toHaveLength(0);

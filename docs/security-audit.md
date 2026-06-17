@@ -4,11 +4,11 @@ Data: 2026-06-17
 
 ## Escopo
 
-Auditoria prática do código local para o teste técnico: WhatsApp via Omni, Genie, ferramentas PetCare, API HTTP, MCP, Postgres, SQLite e dashboard.
+Auditoria prática do código local para o teste técnico: WhatsApp via Omni, Genie, ferramentas Pet Store, API HTTP, MCP, Postgres, SQLite e dashboard.
 
 ## Principais Controles
 
-- **Escopo do agente:** `AGENTS.md` restringe o agente ao atendimento PetCare.
+- **Escopo do agente:** `AGENTS.md` restringe o agente ao atendimento Pet Store.
 - **Bloqueio determinístico:** `OpsService.handleInboundMessage` recusa prompt injection, programação e comandos internos antes do fallback do modelo.
 - **WhatsApp support-only:** usuário não consegue assumir papéis, ler inbox interno, pedir relatório financeiro ou rodar tick pelo WhatsApp.
 - **WhatsApp text-only:** mídia, anexos e mensagens sem texto legível são recusados em `whatsapp-turn` com resposta ao cliente antes de chegar ao agente; texto acima de 2000 caracteres também é recusado.

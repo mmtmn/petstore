@@ -457,7 +457,7 @@ export default function Home() {
       {error && <p className="error">{error}</p>}
 
       <section className="dashboard">
-        <div className="stage" aria-label="PetCare simulation map">
+        <div className="stage" aria-label="Pet Store simulation map">
           <SimulationCanvas state={state} onCycleComplete={autoAdvance} />
           <div className="stage-hud">
             <span>{state ? `Dia ${state.clock.day} ${state.clock.label} ${state.clock.storeOpen ? 'aberto' : 'fechado'}` : 'sincronizando'}</span>

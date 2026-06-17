@@ -6,4 +6,4 @@ const handle = openDatabase(config.dbPath);
 seedDatabase(handle.db);
 handle.close();
 
-console.log(`Seeded PetCare database at ${config.dbPath}`);
+console.log(`Seeded Pet Store database at ${config.dbPath}`);

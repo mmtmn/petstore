@@ -136,7 +136,7 @@ server.registerResource(
   'petcare_catalog_summary',
   'petcare://catalog/summary',
   {
-    title: 'PetCare catalog summary',
+    title: 'Pet Store catalog summary',
     description: 'Quick summary of current adoption and inventory data.',
     mimeType: 'application/json',
   },

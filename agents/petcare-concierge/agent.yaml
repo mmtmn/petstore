@@ -1,5 +1,5 @@
 promptMode: append
-description: WhatsApp PetCare Concierge backed by SQLite, MCP, HTTP API, and CLI tools
+description: WhatsApp Pet Store Concierge backed by SQLite, MCP, HTTP API, and CLI tools
 color: green
 provider: codex
 model: gpt-5.4

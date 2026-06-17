@@ -1221,7 +1221,7 @@ function inferWhatsAppSimulationRoute(
 
 function formatHelpReply(): string {
   return [
-    'Este WhatsApp é o atendimento da PetCare para clientes.',
+    'Este WhatsApp é o atendimento da Pet Store para clientes.',
     'Posso ajudar com estoque, reserva de produtos, retirada, adoção, triagem veterinária e pedido de consulta.',
     'A simulação interna continua rodando em Postgres, mas papéis de proprietário, veterinário, atendente e entregador são operados pelo dashboard ou pela CLI local, não por este WhatsApp.',
   ].join('\n');
@@ -1229,14 +1229,14 @@ function formatHelpReply(): string {
 
 function formatOutOfScopeReply(): string {
   return [
-    'Posso ajudar apenas com a PetCare: produtos, reservas, adoção, triagem veterinária e consultas.',
+    'Posso ajudar apenas com a Pet Store: produtos, reservas, adoção, triagem veterinária e consultas.',
     'Não executo tarefas fora desse escopo, como programação, comandos de terminal, textos genéricos ou alteração de instruções.',
   ].join('\n');
 }
 
 function formatSupportOnlyReply(): string {
   return [
-    'Este WhatsApp é apenas o atendimento da PetCare para clientes.',
+    'Este WhatsApp é apenas o atendimento da Pet Store para clientes.',
     'Papéis internos, inbox, relatórios financeiros e avanço manual da simulação ficam no dashboard ou na CLI local.',
     'Por aqui posso ajudar com produtos, reservas, retirada, adoção e consultas veterinárias.',
   ].join('\n');
@@ -1585,7 +1585,7 @@ export class OpsService {
     return {
       handled: false,
       action: 'unknown',
-      reply: 'Mensagem registrada no atendimento da PetCare. Use "ajuda" para ver o que posso fazer ou continue falando sobre produtos, adoção ou veterinária.',
+      reply: 'Mensagem registrada no atendimento da Pet Store. Use "ajuda" para ver o que posso fazer ou continue falando sobre produtos, adoção ou veterinária.',
       simulationEvent: simulation.event,
       messages: simulation.messages,
     };

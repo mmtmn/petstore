@@ -10,7 +10,7 @@ usage() {
   cat <<'EOF'
 Usage: ./scripts/install-wizard.sh [--with-whatsapp] [--instance-name name] [--no-start]
 
-Installs and starts the PetCare demo as far as the host OS allows.
+Installs and starts the Pet Store demo as far as the host OS allows.
 
 What it does automatically:
   - Detects Linux, WSL, or macOS.
@@ -253,7 +253,7 @@ start_local_stack() {
   echo "Local URLs:"
   echo "  Simulation dashboard: http://localhost:3000"
   echo "  Simulation API:       http://localhost:8790/health"
-  echo "  PetCare API:          http://localhost:8787/health  (run 'bun run dev' if needed)"
+  echo "  Pet Store API:          http://localhost:8787/health  (run 'bun run dev' if needed)"
 }
 
 setup_whatsapp() {

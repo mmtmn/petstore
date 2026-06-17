@@ -14,7 +14,7 @@ import type { OpsService } from './ops/service';
 type Flags = Map<string, string[]>;
 
 function printHelp(): never {
-  console.log(`PetCare Concierge CLI
+  console.log(`Pet Store Concierge CLI
 
 Usage:
   bun run petcare -- inventory-search [--query text] [--species dog|cat|bird|rabbit|other|all] [--category food] [--limit 5]

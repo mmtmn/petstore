@@ -106,7 +106,7 @@ function formatInventory(products: Product[]): string[] {
 
 function render(snapshot: OpsSnapshot, inventory: Product[]): string {
   const lines: string[] = [];
-  lines.push('PetCare Ops Watch');
+  lines.push('Pet Store Ops Watch');
   lines.push(`Atualizado: ${time(snapshot.generatedAt)}`);
   lines.push('');
   lines.push(

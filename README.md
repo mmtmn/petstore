@@ -1,4 +1,4 @@
-# Agente Conversacional no WhatsApp - PetCare
+# Agente Conversacional no WhatsApp - Pet Store
 
 Agente de WhatsApp para uma loja de animais de estimação com clínica veterinária, adoção, estoque, entregas e simulação operacional em tempo real.
 
@@ -25,7 +25,7 @@ Ele usa:
 
 ## Arquitetura
 
-![Arquitetura PetCare WhatsApp Agent](docs/architecture.svg)
+![Arquitetura Pet Store WhatsApp Agent](docs/architecture.svg)
 
 Leia também o guia detalhado [Deep Dive: Genie, Omni E WhatsApp](docs/genie-omni-deep-dive.md). Ele explica canais, instâncias, provider `nats-genie`, NATS, bridge do Genie, turnos, comandos e troubleshooting para quem nunca usou essas ferramentas.
 
@@ -224,7 +224,7 @@ Resumo dos papéis:
 
 - **Omni** mantém a conexão WhatsApp/Baileys, chats, histórico, NATS e entrega final da resposta.
 - **Genie** registra e executa o agente `petcare-concierge` com provider `codex`, mantendo uma sessão por chat.
-- **PetCare** fornece as ferramentas reais de domínio e a simulação persistida.
+- **Pet Store** fornece as ferramentas reais de domínio e a simulação persistida.
 
 Instale/verifique Omni e Genie:
 

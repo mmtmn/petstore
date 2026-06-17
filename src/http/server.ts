@@ -24,4 +24,4 @@ process.on('SIGTERM', () => {
   process.exit(0);
 });
 
-console.log(`PetCare API listening on http://${server.hostname}:${server.port}`);
+console.log(`Pet Store API listening on http://${server.hostname}:${server.port}`);

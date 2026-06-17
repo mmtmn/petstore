@@ -6,7 +6,7 @@ AGENT_NAME="${PETCARE_AGENT_NAME:-petcare-concierge}"
 AGENT_DIR="$ROOT_DIR/agents/petcare-concierge"
 GENIE_SCOPE="${GENIE_AGENT_SCOPE:-global}"
 CODEX_MODEL="${PETCARE_CODEX_MODEL:-gpt-5.4}"
-DESCRIPTION="WhatsApp PetCare Concierge backed by SQLite, MCP, HTTP API, and CLI tools"
+DESCRIPTION="WhatsApp Pet Store Concierge backed by SQLite, MCP, HTTP API, and CLI tools"
 RUN_PROJECT_SETUP="${PETSTORE_REGISTER_PROJECT_SETUP:-1}"
 
 case "$GENIE_SCOPE" in

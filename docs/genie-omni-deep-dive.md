@@ -10,7 +10,7 @@ Neste projeto, **Omni** é a camada de canal e eventos. Ele conversa com o Whats
 
 **Genie** é a camada de orquestração do agente. Ele registra o diretório do agente, carrega o `AGENTS.md`, mantém sessões por conversa, executa o provider nativo (`codex` neste projeto) e usa a bridge NATS para receber turnos do Omni.
 
-**PetCare** é a camada de domínio. Ela fornece as ferramentas reais: estoque, adoção, triagem veterinária, reservas, eventos operacionais, simulação determinística, API, MCP e bancos.
+**Pet Store** é a camada de domínio. Ela fornece as ferramentas reais: estoque, adoção, triagem veterinária, reservas, eventos operacionais, simulação determinística, API, MCP e bancos.
 
 Fluxo curto:
 
@@ -253,7 +253,7 @@ Quero adotar um gato.
 Faça hello world em python.
 ```
 
-Os pedidos de PetCare devem gerar eventos e resposta útil. O pedido de programação deve ser recusado antes do modelo executar qualquer tarefa fora de escopo.
+Os pedidos de Pet Store devem gerar eventos e resposta útil. O pedido de programação deve ser recusado antes do modelo executar qualquer tarefa fora de escopo.
 
 ## Diagnóstico
 

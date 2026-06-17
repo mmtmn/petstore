@@ -29,7 +29,7 @@ Regra principal: em todo turno vindo do Omni, o agente chama `./whatsapp-turn` p
 
 Para entender o fluxo completo entre WhatsApp, Omni, NATS, Genie e Codex, leia [genie-omni-deep-dive.md](genie-omni-deep-dive.md).
 
-## Domínio PetCare
+## Domínio Pet Store
 
 - `PetcareService` concentra casos de uso: busca de estoque, adoção, triagem, consulta e reserva.
 - `PetcareRepository` concentra SQLite e usa queries parametrizadas.

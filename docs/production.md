@@ -72,7 +72,7 @@ Portas em escuta:
 80/443        público, Nginx
 22            SSH, permitido apenas para IP administrativo no UFW
 127.0.0.1:3000  Next.js dashboard
-127.0.0.1:8787  PetCare HTTP API
+127.0.0.1:8787  Pet Store HTTP API
 127.0.0.1:8790  Go sim-api
 127.0.0.1:8882  Omni API
 127.0.0.1:4222  NATS
