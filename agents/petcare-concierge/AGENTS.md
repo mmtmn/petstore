@@ -44,6 +44,8 @@ The helper reads the current Omni chat history, extracts the newest inbound What
 
 If it prints `"handled": false`, continue the turn as a normal concierge conversation in Brazilian Portuguese. Use the domain tools for products, adoption, triage, appointments, reservations, notifications, or owner reporting as needed, then send one final user-facing answer with `omni done`.
 
+Router replies already include the visible speaker label. Assistant/system replies start with `[Assistente]`; direct role proxy replies can start with labels such as `[Owner]`. Preserve those labels exactly. NPC simulation ticks are deterministic and do not require Codex reasoning. Use Codex reasoning only for real user-facing natural conversation after `./whatsapp-turn` returns `"handled": false`.
+
 Use `./petcare-tool role-handle-message` directly only outside WhatsApp turns or when debugging:
 
 ```bash

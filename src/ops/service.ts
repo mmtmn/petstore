@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { formatCents } from '../config';
 import { parseOpsRole, roleLabel, rolePrefix } from './roles';
 import { type OpsEvent, type OpsRole, type OpsRoleMessage, type OpsSnapshot, type OpsTickResult, type OwnerReport, type RoleContext, type RoleSubscription } from './types';
@@ -44,6 +43,8 @@ export interface OpsStore {
   ownerReport(): Promise<OwnerReport>;
   close(): Promise<void>;
 }
+
+const DEFAULT_SIM_SEED = process.env.PETCARE_SIM_SEED ?? 'petcare-deterministic-v1';
 
 interface OpsScenarioMessage {
   role: OpsRole;
@@ -409,8 +410,21 @@ const DEMO_ROLES: Array<{ role: OpsRole; displayName: string }> = [
   { role: 'pet_adopter', displayName: 'Adotante Demo' },
 ];
 
-function pick<T>(items: T[]): T {
-  return items[Math.floor(Math.random() * items.length)]!;
+function stableHash(value: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function pickDeterministic<T>(items: T[], seed: string, tickNumber: number, groupIndex: number): T {
+  return items[stableHash(`${seed}:${tickNumber}:${groupIndex}`) % items.length]!;
+}
+
+function tickId(seed: string, tickNumber: number): string {
+  return `tick-${tickNumber.toString().padStart(8, '0')}-${stableHash(`${seed}:${tickNumber}`).toString(16).padStart(8, '0')}`;
 }
 
 function normalizeCode(code: string): string {
@@ -500,7 +514,18 @@ function formatReportReply(report: OwnerReport): string {
 
 export interface OpsMessageReply {
   handled: boolean;
-  action: 'claim_code' | 'start_role' | 'change_role' | 'stop_role' | 'status' | 'inbox' | 'report' | 'tick' | 'help' | 'unknown';
+  action:
+    | 'claim_code'
+    | 'start_role'
+    | 'change_role'
+    | 'stop_role'
+    | 'status'
+    | 'inbox'
+    | 'report'
+    | 'tick'
+    | 'help'
+    | 'role_proxy'
+    | 'unknown';
   reply: string;
   subscription?: RoleSubscription | null;
   messages?: OpsRoleMessage[];
@@ -525,7 +550,10 @@ function contextFromEnv(env: NodeJS.ProcessEnv = process.env): RoleContext {
 }
 
 export class OpsService {
-  constructor(private readonly store: OpsStore) {}
+  constructor(
+    private readonly store: OpsStore,
+    private readonly seed = DEFAULT_SIM_SEED,
+  ) {}
 
   async close(): Promise<void> {
     await this.store.close();
@@ -639,6 +667,54 @@ export class OpsService {
     });
   }
 
+  async recordPlayerAction(input: {
+    role: OpsRole;
+    action: string;
+    actorName?: string;
+    message?: string;
+    targetRole?: OpsRole;
+  }): Promise<{ event: OpsEvent; messages: OpsRoleMessage[] }> {
+    const cleanAction = input.action.trim() || 'acao do jogador';
+    const event = await this.store.createEvent({
+      kind: 'player_action',
+      actorRole: input.role,
+      actorName: input.actorName?.trim() || roleLabel(input.role),
+      severity: 'info',
+      amountCents: 0,
+      summary: `${roleLabel(input.role)} executou: ${cleanAction}.`,
+      metadata: {
+        source: 'human_player',
+        action: cleanAction,
+        message: input.message?.trim() ?? '',
+        ...(input.targetRole && { targetRole: input.targetRole }),
+      },
+    });
+
+    const targetRoles = new Set<OpsRole>([input.role]);
+    if (input.targetRole) targetRoles.add(input.targetRole);
+    if (input.role !== 'owner') targetRoles.add('owner');
+
+    const messages: OpsRoleMessage[] = [];
+    for (const role of targetRoles) {
+      const subscriptions = await this.store.listActiveSubscriptions(role);
+      for (const subscription of subscriptions) {
+        messages.push(
+          await this.store.createRoleMessage({
+            subscription,
+            routingCode: subscription.activationCode,
+            title: 'Acao de jogador',
+            body: `[${subscription.activationCode}] ${roleLabel(input.role)}: ${cleanAction}${
+              input.message ? `. Mensagem: ${input.message}` : ''
+            }`,
+            eventId: event.id,
+          }),
+        );
+      }
+    }
+
+    return { event, messages };
+  }
+
   async recentEvents(limit = 20): Promise<OpsEvent[]> {
     return this.store.listRecentEvents(Math.max(1, Math.min(limit, 100)));
   }
@@ -692,7 +768,7 @@ export class OpsService {
         handled: true,
         action: 'claim_code',
         subscription,
-        reply: formatRoleIntro(subscription, 'ativado'),
+        reply: `[Assistente]\n${formatRoleIntro(subscription, 'ativado')}`,
       };
     }
 
@@ -700,7 +776,7 @@ export class OpsService {
       return {
         handled: true,
         action: 'help',
-        reply: formatHelpReply(),
+        reply: `[Assistente]\n${formatHelpReply()}`,
       };
     }
 
@@ -711,7 +787,7 @@ export class OpsService {
           handled: true,
           action: 'stop_role',
           subscription: null,
-          reply: `Este WhatsApp ainda nao tem papel ativo para desativar. Envie "quero ser owner" ou outro papel (${roleOptionsText()}) para entrar na simulacao.`,
+          reply: `[Assistente]\nEste WhatsApp ainda nao tem papel ativo para desativar. Envie "quero ser owner" ou outro papel (${roleOptionsText()}) para entrar na simulacao.`,
         };
       }
       const subscription = await this.stopRole(context);
@@ -719,7 +795,7 @@ export class OpsService {
         handled: true,
         action: 'stop_role',
         subscription,
-        reply: `Papel ${roleLabel(subscription.role)} desativado para este WhatsApp. Envie "quero ser owner" ou outro papel quando quiser voltar.`,
+        reply: `[Assistente]\nPapel ${roleLabel(subscription.role)} desativado para este WhatsApp. Envie "quero ser owner" ou outro papel quando quiser voltar.`,
       };
     }
 
@@ -730,7 +806,7 @@ export class OpsService {
         handled: true,
         action: 'change_role',
         subscription,
-        reply: formatRoleIntro(subscription, 'alterado'),
+        reply: `[Assistente]\n${formatRoleIntro(subscription, 'alterado')}`,
       };
     }
 
@@ -740,7 +816,30 @@ export class OpsService {
         handled: true,
         action: 'start_role',
         subscription,
-        reply: formatRoleIntro(subscription),
+        reply: `[Assistente]\n${formatRoleIntro(subscription)}`,
+      };
+    }
+
+    if (/\b(falar com|chamar|perguntar para|acionar)\b/.test(normalized) && /\b(owner|dono|proprietario)\b/.test(normalized)) {
+      const owners = await this.store.listActiveSubscriptions('owner');
+      if (owners.length === 0) {
+        return {
+          handled: true,
+          action: 'role_proxy',
+          reply: '[Assistente]\nO owner nao esta disponivel agora. Posso registrar a demanda para o proximo horario ou ajudar com outro papel.',
+        };
+      }
+      const action = await this.recordPlayerAction({
+        role: 'owner',
+        actorName: 'Owner',
+        action: 'checagem de agenda e priorizacao operacional',
+        message,
+        targetRole: 'clerk',
+      });
+      return {
+        handled: true,
+        action: 'role_proxy',
+        reply: `[Owner]\nEstou disponivel agora. Registrei uma acao deterministica para checar agenda, caixa e prioridade operacional. Evento ${action.event.id}.`,
       };
     }
 
@@ -750,7 +849,7 @@ export class OpsService {
         handled: true,
         action: 'status',
         subscription,
-        reply: formatStatusReply(subscription),
+        reply: `[Assistente]\n${formatStatusReply(subscription)}`,
       };
     }
 
@@ -760,7 +859,7 @@ export class OpsService {
         handled: true,
         action: 'inbox',
         messages,
-        reply: formatInboxReply(messages),
+        reply: `[Assistente]\n${formatInboxReply(messages)}`,
       };
     }
 
@@ -770,7 +869,7 @@ export class OpsService {
         handled: true,
         action: 'report',
         report,
-        reply: formatReportReply(report),
+        reply: `[Assistente]\n${formatReportReply(report)}`,
       };
     }
 
@@ -780,7 +879,7 @@ export class OpsService {
         handled: true,
         action: 'tick',
         tick,
-        reply: `Simulacao rodada. Eventos: ${tick.events.length}. Mensagens geradas: ${tick.messages.length}. Envie "inbox" para ver mensagens do seu papel.`,
+        reply: `[Assistente]\nSimulacao rodada de forma deterministica. Eventos: ${tick.events.length}. Mensagens geradas: ${tick.messages.length}. Envie "inbox" para ver mensagens do seu papel.`,
       };
     }
 
@@ -792,8 +891,10 @@ export class OpsService {
   }
 
   async runTick(): Promise<OpsTickResult> {
-    const tickId = randomUUID();
-    const selected = SCENARIO_GROUPS.map((group) => pick(group));
+    const reportBefore = await this.store.ownerReport();
+    const tickNumber = Math.floor(reportBefore.eventCount / SCENARIO_GROUPS.length);
+    const id = tickId(this.seed, tickNumber);
+    const selected = SCENARIO_GROUPS.map((group, groupIndex) => pickDeterministic(group, this.seed, tickNumber, groupIndex));
     const events: OpsEvent[] = [];
     const messages: OpsRoleMessage[] = [];
 
@@ -806,7 +907,9 @@ export class OpsService {
         amountCents: scenario.amountCents,
         summary: scenario.summary,
         metadata: {
-          tickId,
+          tickId: id,
+          tickNumber,
+          seed: this.seed,
           group: scenario.group,
           amount: formatCents(Math.abs(scenario.amountCents)),
           ...scenario.metadata,
@@ -845,6 +948,6 @@ export class OpsService {
       );
     }
 
-    return { tickId, events, messages };
+    return { tickId: id, events, messages };
   }
 }

@@ -1,0 +1,416 @@
+:root {
+  color-scheme: light;
+  --ink: #19202a;
+  --muted: #647184;
+  --paper: #f7f3e8;
+  --panel: #fffdfa;
+  --line: #28323f;
+  --grass: #8dc77b;
+  --floor: #d8ba7a;
+  --brick: #c96f4a;
+  --roof: #7d3d3a;
+  --clinic: #5b8cc0;
+  --adoption: #8f6fb8;
+  --road: #5a6370;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #dfe9d1;
+  color: var(--ink);
+  font-family:
+    ui-monospace, "SFMono-Regular", "Roboto Mono", "Cascadia Code", "Liberation Mono", monospace;
+}
+
+button,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  border: 2px solid var(--line);
+  background: #f2c057;
+  color: var(--ink);
+  padding: 8px 10px;
+  box-shadow: 3px 3px 0 var(--line);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+button.selected {
+  background: #6dc0d5;
+}
+
+.shell {
+  min-height: 100vh;
+  padding: 18px;
+}
+
+.topbar,
+.dashboard,
+.columns {
+  width: min(1320px, 100%);
+  margin: 0 auto;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: end;
+  margin-bottom: 16px;
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 28px;
+  line-height: 1.05;
+}
+
+.eyebrow {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.actions,
+.roles {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.error {
+  width: min(1320px, 100%);
+  margin: 0 auto 12px;
+  border: 2px solid #9f2f28;
+  background: #ffd9d2;
+  padding: 10px;
+}
+
+.dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.stage {
+  position: relative;
+  min-height: 560px;
+  border: 4px solid var(--line);
+  overflow: hidden;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.18) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(rgba(255, 255, 255, 0.18) 1px, transparent 1px) 0 0 / 32px 32px,
+    var(--grass);
+  image-rendering: pixelated;
+}
+
+.floor {
+  position: absolute;
+  left: 18%;
+  top: 20%;
+  width: 62%;
+  height: 58%;
+  background: var(--floor);
+  border: 4px solid var(--line);
+  box-shadow: inset 0 0 0 8px rgba(255, 255, 255, 0.16);
+}
+
+.building {
+  position: absolute;
+  border: 4px solid var(--line);
+  box-shadow: 5px 5px 0 rgba(25, 32, 42, 0.28);
+}
+
+.building::before {
+  content: "";
+  position: absolute;
+  left: 10%;
+  top: -22px;
+  width: 80%;
+  height: 22px;
+  background: var(--roof);
+  border: 4px solid var(--line);
+}
+
+.shop {
+  left: 20%;
+  top: 53%;
+  width: 26%;
+  height: 24%;
+  background: var(--brick);
+}
+
+.clinic {
+  left: 45%;
+  top: 31%;
+  width: 24%;
+  height: 26%;
+  background: var(--clinic);
+}
+
+.adoption {
+  left: 64%;
+  top: 10%;
+  width: 20%;
+  height: 22%;
+  background: var(--adoption);
+}
+
+.road {
+  position: absolute;
+  background: var(--road);
+  border: 3px solid var(--line);
+}
+
+.road.horizontal {
+  left: -4%;
+  top: 77%;
+  width: 108%;
+  height: 12%;
+}
+
+.road.vertical {
+  left: 8%;
+  top: 0;
+  width: 9%;
+  height: 100%;
+}
+
+.zone-label {
+  position: absolute;
+  z-index: 3;
+  background: var(--panel);
+  border: 2px solid var(--line);
+  padding: 3px 6px;
+  font-size: 12px;
+}
+
+.actor {
+  position: absolute;
+  z-index: 5;
+  width: 30px;
+  height: 42px;
+  transform: translate(-50%, -50%);
+  transition:
+    left 900ms steps(6, end),
+    top 900ms steps(6, end);
+}
+
+.actor span,
+.pixel-pet {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.actor span {
+  width: 30px;
+  height: 42px;
+  border: 3px solid var(--line);
+  background: #f7d6ac;
+  box-shadow:
+    inset 0 12px 0 var(--shirt, #e85d75),
+    inset 8px 0 0 rgba(255, 255, 255, 0.16),
+    0 4px 0 var(--line);
+}
+
+.actor.owner {
+  --shirt: #e1b437;
+}
+
+.actor.vet {
+  --shirt: #f5f7f8;
+}
+
+.actor.clerk {
+  --shirt: #6bc1b4;
+}
+
+.actor.delivery {
+  --shirt: #5260bd;
+}
+
+.actor.pet_owner {
+  --shirt: #e67842;
+}
+
+.actor.pet_adopter {
+  --shirt: #a56cc1;
+}
+
+.pixel-pet {
+  position: absolute;
+  z-index: 4;
+  width: 22px;
+  height: 16px;
+  border: 3px solid var(--line);
+  background: #e7c07f;
+}
+
+.pixel-pet::before,
+.pixel-pet::after {
+  content: "";
+  position: absolute;
+  background: inherit;
+  border: 3px solid var(--line);
+}
+
+.pixel-pet::before {
+  width: 10px;
+  height: 10px;
+  right: -12px;
+  top: -5px;
+}
+
+.pixel-pet::after {
+  width: 6px;
+  height: 6px;
+  left: -8px;
+  top: 2px;
+}
+
+.pixel-pet.dog {
+  left: 79%;
+  top: 38%;
+}
+
+.pixel-pet.cat {
+  left: 70%;
+  top: 22%;
+  background: #6d6a75;
+}
+
+.side,
+.columns {
+  display: grid;
+  gap: 16px;
+}
+
+.panel {
+  border: 3px solid var(--line);
+  background: var(--panel);
+  box-shadow: 5px 5px 0 rgba(25, 32, 42, 0.18);
+  padding: 14px;
+}
+
+.finance {
+  display: grid;
+  gap: 8px;
+}
+
+.finance strong {
+  font-size: 30px;
+}
+
+.finance span {
+  color: var(--muted);
+}
+
+.control {
+  display: grid;
+  gap: 12px;
+}
+
+.control label {
+  display: grid;
+  gap: 6px;
+}
+
+select,
+textarea {
+  border: 2px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  padding: 8px;
+}
+
+textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+
+.columns {
+  grid-template-columns: 1.2fr 1fr 0.8fr;
+  margin-top: 16px;
+}
+
+.feed,
+.inventory {
+  display: grid;
+  gap: 8px;
+}
+
+.feed article,
+.inventory div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) 92px;
+  gap: 8px;
+  align-items: center;
+  border-bottom: 1px solid #d9d2c3;
+  padding-bottom: 8px;
+}
+
+.feed article strong,
+.inventory strong {
+  overflow-wrap: anywhere;
+}
+
+.feed span,
+.inventory span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.feed small,
+.inventory small {
+  text-align: right;
+  color: var(--muted);
+}
+
+@media (max-width: 960px) {
+  .topbar,
+  .dashboard,
+  .columns {
+    grid-template-columns: 1fr;
+  }
+
+  .topbar {
+    display: grid;
+    align-items: start;
+  }
+
+  .stage {
+    min-height: 440px;
+  }
+}
+
+@media (max-width: 560px) {
+  .shell {
+    padding: 10px;
+  }
+
+  .feed article,
+  .inventory div {
+    grid-template-columns: 1fr;
+  }
+
+  .feed small,
+  .inventory small {
+    text-align: left;
+  }
+}

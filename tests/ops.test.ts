@@ -213,6 +213,7 @@ describe('ops roles', () => {
     expect(start.handled).toBe(true);
     expect(start.action).toBe('start_role');
     expect(start.reply).toContain('owner');
+    expect(start.reply.startsWith('[Assistente]')).toBe(true);
 
     const status = await service.handleInboundMessage('status do meu papel', context);
     expect(status.action).toBe('status');
@@ -229,6 +230,38 @@ describe('ops roles', () => {
 
     const unknown = await service.handleInboundMessage('ola tudo bem?', context);
     expect(unknown.handled).toBe(false);
+  });
+
+  test('proxies available owner replies as the owner and records action', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store);
+
+    await service.ensureDemoRoles('demo');
+    const reply = await service.handleInboundMessage('pode falar com o owner sobre agenda?', {
+      chatId: 'client@chat',
+      instanceId: 'inst',
+      displayName: 'Cliente',
+    });
+
+    expect(reply.handled).toBe(true);
+    expect(reply.action).toBe('role_proxy');
+    expect(reply.reply.startsWith('[Owner]')).toBe(true);
+    expect(store.events.at(-1)?.kind).toBe('player_action');
+  });
+
+  test('does not proxy owner when no owner role is active', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store);
+
+    const reply = await service.handleInboundMessage('pode falar com o owner sobre agenda?', {
+      chatId: 'client@chat',
+      instanceId: 'inst',
+    });
+
+    expect(reply.handled).toBe(true);
+    expect(reply.action).toBe('role_proxy');
+    expect(reply.reply.startsWith('[Assistente]')).toBe(true);
+    expect(store.events).toHaveLength(0);
   });
 
   test('records owner ledger adjustments without mutating previous events', async () => {
@@ -284,6 +317,36 @@ describe('ops roles', () => {
     expect(messageRoles).toEqual(new Set(['owner', 'vet', 'clerk', 'delivery', 'pet_owner', 'pet_adopter']));
     expect(snapshot.events.length).toBeGreaterThan(0);
     expect(snapshot.subscriptions).toHaveLength(6);
+  });
+
+  test('selects the same deterministic tick for the same seed and state', async () => {
+    const one = new OpsService(new MemoryOpsStore(), 'same-seed');
+    const two = new OpsService(new MemoryOpsStore(), 'same-seed');
+
+    const tickOne = await one.runTick();
+    const tickTwo = await two.runTick();
+
+    expect(tickOne.tickId).toBe(tickTwo.tickId);
+    expect(tickOne.events.map((event) => event.kind)).toEqual(tickTwo.events.map((event) => event.kind));
+    expect(tickOne.events.map((event) => event.metadata.group)).toEqual(tickTwo.events.map((event) => event.metadata.group));
+  });
+
+  test('records player actions and routes messages to involved roles', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store);
+
+    await service.ensureDemoRoles('demo');
+    const action = await service.recordPlayerAction({
+      role: 'owner',
+      action: 'aprovar entrega de medicamentos',
+      actorName: 'Owner',
+      targetRole: 'delivery',
+      message: 'prioridade alta',
+    });
+
+    expect(action.event.kind).toBe('player_action');
+    expect(action.messages.map((message) => message.role).sort()).toEqual(['delivery', 'owner']);
+    expect(action.messages[0]?.body).toContain('aprovar entrega');
   });
 
   test('creates local demo subscriptions for watching all roles', async () => {

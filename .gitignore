@@ -1,4 +1,5 @@
 node_modules/
+apps/sim-web/.next/
 .env
 .env.*
 !.env.example

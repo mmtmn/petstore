@@ -8,6 +8,7 @@ import {
   triageSchema,
 } from './domain/schemas';
 import { createOpsService } from './ops';
+import { parseOpsRole } from './ops/roles';
 import type { OpsService } from './ops/service';
 
 type Flags = Map<string, string[]>;
@@ -30,6 +31,7 @@ Usage:
   bun run petcare -- ops-subscriptions
   bun run petcare -- ops-snapshot [--limit 12]
   bun run petcare -- ops-demo-roles [--instance-id local-watch]
+  bun run petcare -- ops-action --role owner --action "aprovar entrega" [--target-role clerk] [--message texto]
   bun run petcare -- owner-report
   bun run petcare -- ops-adjustment --amount-cents 9500000 --summary "Aporte inicial do owner"
   bun run petcare -- role-code --role owner --display-name Thiago --phone +5511999999999
@@ -229,6 +231,23 @@ try {
     case 'ops-demo-roles': {
       await opsService().migrate();
       json({ subscriptions: await opsService().ensureDemoRoles(flag(flags, 'instance-id') ?? 'local-watch') });
+      break;
+    }
+
+    case 'ops-action': {
+      await opsService().migrate();
+      const actorName = flag(flags, 'actor-name');
+      const message = flag(flags, 'message');
+      const targetRole = flag(flags, 'target-role');
+      json(
+        await opsService().recordPlayerAction({
+          role: parseOpsRole(flag(flags, 'role') ?? ''),
+          action: flag(flags, 'action') ?? '',
+          ...(actorName && { actorName }),
+          ...(message && { message }),
+          ...(targetRole && { targetRole: parseOpsRole(targetRole) }),
+        }),
+      );
       break;
     }
 

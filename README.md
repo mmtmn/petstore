@@ -44,6 +44,8 @@ The same domain layer is also exposed as:
 - MCP server: `bun run mcp`
 - Codex/Claude-friendly CLI: `bun run petcare -- ...`
 - Operations daemon: `bun run ops:daemon`
+- Go simulation API: `bun run sim:api`
+- Next.js pixel dashboard: `bun run sim:web`
 
 ## Why This Design
 
@@ -63,6 +65,7 @@ Sources are listed in [docs/literature-review.md](docs/literature-review.md).
 - PM2 for Omni process management (`bun add -g pm2`)
 - tmux for Genie Omni sessions (`sudo apt install -y tmux` on Ubuntu)
 - Postgres 15+ for the operations simulator
+- Go 1.22+ for the browser simulation API
 - A working Codex or Claude Code setup for Genie
 - Omni installed and authenticated
 - Genie installed
@@ -144,7 +147,7 @@ bun run ops:tick
 Run continuous automatic simulation:
 
 ```bash
-PETCARE_OPS_TICK_MS=300000 bun run ops:daemon
+PETCARE_SIM_SEED=petcare-demo-seed PETCARE_OPS_TICK_MS=300000 bun run ops:daemon
 ```
 
 Watch the simulation from another terminal:
@@ -195,6 +198,43 @@ The simulator persists to Postgres:
 - `ops_role_messages`: role-targeted messages routed by activation code and WhatsApp chat id.
 
 The balanced simulator emits one event from each lane per tick: retail/inventory, clinic, adoption, and delivery/operations. Each event can route different messages to multiple roles, so the watch view shows how owner, vet, clerk, delivery, pet owners, pet adopters, and inventory pressure interact.
+
+Ticks are deterministic. Given the same `PETCARE_SIM_SEED` and database state, the next tick selects the same lane scenarios and stores a deterministic `tickId` such as `tick-00000407-22b48f46`. NPC movement and background operations do not call Codex.
+
+Human/player actions are explicit controls:
+
+```bash
+bun run petcare -- ops-action --role owner --action "aprovar entrega de medicamentos" --target-role delivery --message "prioridade alta"
+```
+
+Those actions are saved as `player_action` events and can route messages to the involved roles.
+
+## Browser Simulation
+
+Start the Go read/control API:
+
+```bash
+export PETSTORE_REPO_ROOT=$(pwd)
+export PETCARE_POSTGRES_URL=postgres://petstore:petstore@localhost:5432/petstore
+bun run sim:api
+```
+
+Start the Next.js pixel dashboard:
+
+```bash
+cd apps/sim-web
+bun install
+cd ../..
+NEXT_PUBLIC_SIM_API_URL=http://localhost:8790 bun run sim:web
+```
+
+Open:
+
+```text
+http://localhost:3000
+```
+
+The dashboard renders a 2D pixel-art store map with repo-native CSS sprites. It reads the same Postgres simulation state through the Go API, can seed local demo roles, advance deterministic ticks, and let a user act as `owner`, `vet`, `clerk`, `delivery`, `pet_owner`, or `pet_adopter`.
 
 Role behavior covered:
 
@@ -312,9 +352,12 @@ relatorio financeiro
 simular agora
 sair
 ajuda
+pode falar com o owner sobre agenda?
 ```
 
 The new WhatsApp number is the main interaction path once paired in Omni. Users can message the number directly, choose a simulation role, receive the activation code, ask for pending work, switch roles, or stop the subscription. The agent routes these simulation commands through `./whatsapp-turn`; if the message is not a simulation command, it falls back to normal pet shop, adoption, reservation, and veterinary tools so the user can talk naturally.
+
+Simulation command replies are labeled. Normal router replies start with `[Assistente]`. When the user explicitly asks for an available role, such as the owner, the deterministic router can answer from that role perspective, for example `[Owner]`, and record a `player_action`. Codex is reserved for natural user-facing conversation when deterministic routing does not handle the message.
 
 ## Agent Tool Contract
 
