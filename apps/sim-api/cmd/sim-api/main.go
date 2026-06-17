@@ -363,6 +363,15 @@ func (s *server) subscriptions(ctx context.Context) ([]subscription, error) {
 }
 
 func actors(subs []subscription, events []opsEvent) []actor {
+	roleOrder := []string{"owner", "vet", "clerk", "delivery", "pet_owner", "pet_adopter"}
+	roleNames := map[string]string{
+		"owner":       "Owner",
+		"vet":         "Vet",
+		"clerk":       "Clerk",
+		"delivery":    "Delivery",
+		"pet_owner":   "Tutor",
+		"pet_adopter": "Adotante",
+	}
 	base := map[string][2]int{
 		"owner":       {8, 4},
 		"vet":         {18, 10},
@@ -390,24 +399,36 @@ func actors(subs []subscription, events []opsEvent) []actor {
 			}
 		}
 	}
-	seen := map[string]bool{}
-	var result []actor
+	activeByRole := map[string]subscription{}
 	for _, sub := range subs {
-		if sub.Status != "active" || seen[sub.Role] {
-			continue
+		if sub.Status == "active" {
+			if _, exists := activeByRole[sub.Role]; !exists {
+				activeByRole[sub.Role] = sub
+			}
 		}
-		seen[sub.Role] = true
-		start := base[sub.Role]
-		group := groupByRole[sub.Role]
+	}
+	var result []actor
+	for _, role := range roleOrder {
+		sub, active := activeByRole[role]
+		id := "npc-" + role
+		name := roleNames[role]
+		if active {
+			id = sub.ID
+			if strings.TrimSpace(sub.DisplayName) != "" {
+				name = sub.DisplayName
+			}
+		}
+		start := base[role]
+		group := groupByRole[role]
 		if group == "" {
 			group = "manual"
 		}
 		dest := target[group]
 		result = append(result, actor{
-			ID:      sub.ID,
-			Role:    sub.Role,
-			Name:    sub.DisplayName,
-			Sprite:  sub.Role,
+			ID:      id,
+			Role:    role,
+			Name:    name,
+			Sprite:  role,
 			X:       start[0],
 			Y:       start[1],
 			TargetX: dest[0],

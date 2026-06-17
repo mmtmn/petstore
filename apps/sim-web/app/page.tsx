@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 
 import { SimulationCanvas } from '../components/SimulationCanvas';
 
@@ -103,6 +103,7 @@ export default function Home() {
   const [targetRole, setTargetRole] = useState<Role>('clerk');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const autoAdvanceRef = useRef({ key: '', inFlight: false });
 
   async function load() {
     const response = await fetch(`${API_URL}/api/state?limit=40`, { cache: 'no-store' });
@@ -147,6 +148,21 @@ export default function Home() {
     setMessage('');
   }
 
+  async function autoAdvance(chainKey: string) {
+    const current = autoAdvanceRef.current;
+    if (current.inFlight || current.key === chainKey) return;
+    autoAdvanceRef.current = { key: chainKey, inFlight: true };
+    try {
+      await post('/api/tick');
+      await load();
+    } catch (err) {
+      autoAdvanceRef.current.key = '';
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      autoAdvanceRef.current.inFlight = false;
+    }
+  }
+
   return (
     <main className="shell">
       <section className="topbar">
@@ -155,12 +171,7 @@ export default function Home() {
           <h1>Simulacao viva da loja</h1>
         </div>
         <div className="actions">
-          <button disabled={busy} onClick={() => runCommand(() => post('/api/demo-roles'))}>
-            Seed roles
-          </button>
-          <button disabled={busy} onClick={() => runCommand(() => post('/api/tick'))}>
-            Next tick
-          </button>
+          <span className="loop-indicator">Auto loop deterministico</span>
         </div>
       </section>
 
@@ -168,7 +179,7 @@ export default function Home() {
 
       <section className="dashboard">
         <div className="stage" aria-label="PetCare simulation map">
-          <SimulationCanvas state={state} />
+          <SimulationCanvas state={state} onCycleComplete={autoAdvance} />
           <div className="stage-hud">
             <span>{state?.actors.length ?? 0} papeis ativos</span>
             <span>{state ? new Date(state.generatedAt).toLocaleTimeString('pt-BR') : 'sincronizando'}</span>

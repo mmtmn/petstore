@@ -234,9 +234,9 @@ Open:
 http://localhost:3000
 ```
 
-The dashboard renders a 2D pixel-art store map with a browser canvas, LPC-style character sprite sheets, animated pets, active-zone pulses, and continuous deterministic patrol movement between backend ticks. It reads the same Postgres simulation state through the Go API, can seed local demo roles, advance deterministic ticks, and let a user act as `owner`, `vet`, `clerk`, `delivery`, `pet_owner`, or `pet_adopter`.
+The dashboard renders a 2D pixel-art cutaway of a single pet store building with outside road/dock, inside office, retail, clinic, adoption and stock areas, animated pets, a delivery truck, packages, and role-specific characters. It reads the same Postgres simulation state through the Go API, advances deterministic ticks automatically after the visible action chain finishes, and lets a user act as `owner`, `vet`, `clerk`, `delivery`, `pet_owner`, or `pet_adopter`.
 
-Visual assets used by the dashboard live under `apps/sim-web/public/assets`, with attribution files in `apps/sim-web/public/credits`. The simulation logic remains deterministic and server-side; the canvas animation is only the live visualization layer.
+The simulation logic remains deterministic and server-side; the canvas animation is the live visualization layer. WhatsApp or dashboard player actions are persisted as `player_action` events and become part of the next visible action chain.
 
 Role behavior covered:
 

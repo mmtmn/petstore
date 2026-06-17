@@ -93,6 +93,15 @@ h1 {
   flex-wrap: wrap;
 }
 
+.loop-indicator {
+  border: 3px solid var(--line);
+  background: #e9f1dc;
+  box-shadow: 3px 3px 0 rgba(25, 32, 42, 0.18);
+  padding: 8px 10px;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
 .error {
   width: min(1320px, 100%);
   margin: 0 auto 12px;
