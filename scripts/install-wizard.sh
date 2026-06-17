@@ -165,10 +165,16 @@ install_project_dependencies() {
   (cd "$ROOT_DIR/apps/sim-web" && bun install)
 }
 
+seed_domain_database() {
+  echo
+  echo "Seeding domain database..."
+  (cd "$ROOT_DIR" && bun run seed)
+}
+
 install_upstreams() {
   echo
   echo "Installing/checking PM2, Genie, and Omni..."
-  (cd "$ROOT_DIR" && ./scripts/bootstrap-upstreams.sh)
+  (cd "$ROOT_DIR" && ./scripts/bootstrap-upstreams.sh --skip-project-setup)
 }
 
 start_tmux_session() {
@@ -187,6 +193,23 @@ start_tmux_session() {
 
   tmux new-session -d -s "$name" "$command"
   echo "Started tmux session: $name"
+}
+
+wait_for_postgres() {
+  echo
+  echo "Waiting for Postgres to accept connections..."
+  for attempt in $(seq 1 30); do
+    if (cd "$ROOT_DIR" && docker compose exec -T postgres pg_isready -U petstore -d petstore >/dev/null 2>&1); then
+      echo "Postgres is ready."
+      return 0
+    fi
+    sleep 1
+    if [[ "$attempt" -eq 30 ]]; then
+      echo "Postgres did not become ready after 30 seconds." >&2
+      (cd "$ROOT_DIR" && docker compose ps postgres) >&2 || true
+      return 1
+    fi
+  done
 }
 
 start_local_stack() {
@@ -208,6 +231,7 @@ start_local_stack() {
   echo
   echo "Starting Postgres..."
   (cd "$ROOT_DIR" && docker compose up -d postgres)
+  wait_for_postgres
 
   echo
   echo "Running ops migration..."
@@ -242,14 +266,13 @@ setup_whatsapp() {
   omni install || true
   omni start || true
 
-  (cd "$ROOT_DIR" && ./scripts/register-agent.sh)
-
   local create_output instance_id
   create_output="$(omni instances create --name "$INSTANCE_NAME" --channel whatsapp-baileys 2>&1 || true)"
   echo "$create_output"
   instance_id="$(printf '%s\n' "$create_output" | grep -Eo '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}' | head -1 || true)"
 
   if [[ -z "$instance_id" ]]; then
+    (cd "$ROOT_DIR" && PETSTORE_REGISTER_PROJECT_SETUP=0 ./scripts/register-agent.sh)
     echo
     echo "Could not infer the Omni instance id automatically. Run:"
     echo "  omni instances list"
@@ -260,7 +283,7 @@ setup_whatsapp() {
     return
   fi
 
-  (cd "$ROOT_DIR" && ./scripts/wire-omni.sh "$instance_id")
+  (cd "$ROOT_DIR" && PETSTORE_REGISTER_PROJECT_SETUP=0 ./scripts/wire-omni.sh "$instance_id")
   genie serve start || true
   omni instances connect "$instance_id" --force-new-qr || true
 
@@ -281,6 +304,7 @@ main() {
   ensure_env_file
   install_upstreams
   install_project_dependencies
+  seed_domain_database
   start_local_stack
   setup_whatsapp
 

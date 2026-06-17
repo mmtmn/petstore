@@ -16,6 +16,7 @@ bun run security:scan
 - `tests/http.test.ts`: integração HTTP, validação de query/body, reservas e erros 4xx.
 - `tests/ops.test.ts`: papéis internos, simulação determinística, roteamento WhatsApp, idempotência por mensagem e bloqueio de comandos internos pelo WhatsApp.
 - `tests/simulation-canvas.test.ts`: seleção da cadeia visual do canvas, incluindo diferença entre mensagem WhatsApp genérica e jornada acionável.
+- `tests/genie-omni-scripts.test.ts`: contratos de setup Genie/Omni com binários falsos, cobrindo registro do agente, `omni connect`, wizard sem duplicar setup e fluxo WhatsApp com instância retornada.
 - `apps/sim-api`: build/test Go da API de simulação.
 - `apps/sim-web`: build Next.js do dashboard.
 - `bun run security:scan`: SCA OSV via Bun e Trivy para filesystem, segredos e Dockerfile/config.

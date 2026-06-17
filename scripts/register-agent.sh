@@ -7,6 +7,7 @@ AGENT_DIR="$ROOT_DIR/agents/petcare-concierge"
 GENIE_SCOPE="${GENIE_AGENT_SCOPE:-global}"
 CODEX_MODEL="${PETCARE_CODEX_MODEL:-gpt-5.4}"
 DESCRIPTION="WhatsApp PetCare Concierge backed by SQLite, MCP, HTTP API, and CLI tools"
+RUN_PROJECT_SETUP="${PETSTORE_REGISTER_PROJECT_SETUP:-1}"
 
 case "$GENIE_SCOPE" in
   global)
@@ -31,8 +32,12 @@ if ! command -v genie >/dev/null 2>&1; then
   exit 1
 fi
 
-bun install
-bun run seed
+if [[ "$RUN_PROJECT_SETUP" -eq 1 ]]; then
+  bun install
+  bun run seed
+else
+  echo "Skipping project dependency install/seed before Genie registration."
+fi
 
 if genie dir ls "$AGENT_NAME" --json >/dev/null 2>&1; then
   echo "Genie agent already registered: $AGENT_NAME"
