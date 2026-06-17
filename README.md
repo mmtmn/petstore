@@ -19,6 +19,7 @@ Ele usa:
 - WhatsApp é somente atendimento ao cliente; papéis internos ficam no dashboard/CLI.
 - WhatsApp aceita somente texto por enquanto; imagens, vídeos, áudios, figurinhas, documentos, mensagens sem texto legível e textos acima de 2000 caracteres recebem uma resposta profissional antes do agente.
 - A entrada WhatsApp bloqueia prompt injection, comandos de ferramenta, shell, `.env`, tokens, credenciais e payloads Unicode invisíveis/ofuscados antes do agente.
+- APIs e fluxo WhatsApp têm rate limit configurável por ambiente.
 - A simulação roda sozinha de forma determinística e salva tudo no Postgres.
 - Mensagens do WhatsApp alteram a simulação: pedido de produto, retirada imediata/agendada, consulta, adoção etc.
 - Dashboard em `http://localhost:3000` mostra loja, funcionários, clientes, animais e eventos.

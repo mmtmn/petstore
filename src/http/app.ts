@@ -10,6 +10,7 @@ import {
   reserveProductsSchema,
   triageSchema,
 } from '../domain/schemas';
+import { rateLimitMiddleware, type RateLimitPolicy } from './rate-limit';
 
 const MAX_JSON_BODY_BYTES = 64 * 1024;
 
@@ -46,8 +47,17 @@ async function parseJson<T>(schema: z.ZodType<T>, request: Request): Promise<T> 
   return parsed.data;
 }
 
-export function createHttpApp(service: PetcareService): Hono {
+export interface HttpAppOptions {
+  rateLimit?: RateLimitPolicy | false;
+}
+
+export function createHttpApp(service: PetcareService, options: HttpAppOptions = {}): Hono {
   const app = new Hono();
+  const rateLimit = options.rateLimit ?? { windowMs: 60_000, maxRequests: 120 };
+
+  if (rateLimit) {
+    app.use('*', rateLimitMiddleware({ ...rateLimit, keyPrefix: 'petstore-http' }));
+  }
 
   app.onError((error, c) => {
     if (error instanceof HTTPException) {

@@ -334,7 +334,7 @@ curl -fsS https://agenteconversacional.com.br/ | grep -Eo '/_next/static/[^" ]+\
 curl -fsS https://agenteconversacional.com.br/sim-api/health
 ```
 
-No bundle público não deve existir `http://localhost:8790`. O frontend de produção deve usar `/sim-api`.
+No bundle público correto, `http://localhost:8790` não aparece. O frontend de produção usa `/sim-api`.
 
 ### Resposta Duplicada Ou Evento Duplicado
 

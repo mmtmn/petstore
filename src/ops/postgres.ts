@@ -1,5 +1,5 @@
 import postgres, { type Sql } from 'postgres';
-import type { OpsEvent, OpsMessageStatus, OpsRole, OpsRoleMessage, OwnerReport, RoleContext, RoleSubscription } from './types';
+import type { OpsEvent, OpsMessageStatus, OpsRateLimitHit, OpsRole, OpsRoleMessage, OwnerReport, RoleContext, RoleSubscription } from './types';
 import type { OpsStore } from './service';
 
 function nowIso(): string {
@@ -120,6 +120,18 @@ export class PostgresOpsStore implements OpsStore {
     `;
     await this.sql`CREATE INDEX IF NOT EXISTS idx_ops_messages_chat_status ON ops_role_messages(whatsapp_chat_id, status, created_at DESC)`;
     await this.sql`CREATE INDEX IF NOT EXISTS idx_ops_messages_role_status ON ops_role_messages(role, status, created_at DESC)`;
+
+    await this.sql`
+      CREATE TABLE IF NOT EXISTS ops_rate_limits (
+        scope TEXT NOT NULL,
+        subject_key TEXT NOT NULL,
+        window_start TIMESTAMPTZ NOT NULL,
+        count INTEGER NOT NULL CHECK (count >= 0),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        PRIMARY KEY (scope, subject_key)
+      )
+    `;
+    await this.sql`CREATE INDEX IF NOT EXISTS idx_ops_rate_limits_updated ON ops_rate_limits(updated_at DESC)`;
   }
 
   async createSubscription(input: {
@@ -333,6 +345,35 @@ export class PostgresOpsStore implements OpsStore {
       lateStaffEvents: Number(row?.late_staff_events ?? 0),
       openMessages: Number(row?.open_messages ?? 0),
       generatedAt: nowIso(),
+    };
+  }
+
+  async hitRateLimit(input: { scope: string; key: string; windowMs: number; maxRequests: number }): Promise<OpsRateLimitHit> {
+    const now = Date.now();
+    const windowStart = new Date(Math.floor(now / input.windowMs) * input.windowMs);
+    const [row] = await this.sql`
+      INSERT INTO ops_rate_limits (scope, subject_key, window_start, count, updated_at)
+      VALUES (${input.scope}, ${input.key}, ${windowStart.toISOString()}, 1, now())
+      ON CONFLICT (scope, subject_key) DO UPDATE SET
+        window_start = CASE
+          WHEN ops_rate_limits.window_start < EXCLUDED.window_start THEN EXCLUDED.window_start
+          ELSE ops_rate_limits.window_start
+        END,
+        count = CASE
+          WHEN ops_rate_limits.window_start < EXCLUDED.window_start THEN 1
+          ELSE ops_rate_limits.count + 1
+        END,
+        updated_at = now()
+      RETURNING window_start, count
+    `;
+    const persistedWindowStart = row?.window_start instanceof Date ? row.window_start.getTime() : new Date(String(row?.window_start)).getTime();
+    const count = Number(row?.count ?? 0);
+    const resetAtMs = persistedWindowStart + input.windowMs;
+    return {
+      allowed: count <= input.maxRequests,
+      remaining: Math.max(0, input.maxRequests - count),
+      resetAt: new Date(resetAtMs).toISOString(),
+      retryAfterSeconds: Math.max(1, Math.ceil((resetAtMs - now) / 1000)),
     };
   }
 

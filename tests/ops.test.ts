@@ -1,12 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { generateActivationCode, OpsService, type OpsStore } from '../src/ops/service';
 import { parseOpsRole } from '../src/ops/roles';
-import type { OpsEvent, OpsMessageStatus, OpsRole, OpsRoleMessage, OwnerReport, RoleSubscription } from '../src/ops/types';
+import type { OpsEvent, OpsMessageStatus, OpsRateLimitHit, OpsRole, OpsRoleMessage, OwnerReport, RoleSubscription } from '../src/ops/types';
 
 class MemoryOpsStore implements OpsStore {
   subscriptions: RoleSubscription[] = [];
   events: OpsEvent[] = [];
   messages: OpsRoleMessage[] = [];
+  rateLimits = new Map<string, { windowStart: number; count: number }>();
 
   async migrate(): Promise<void> {}
 
@@ -137,6 +138,22 @@ class MemoryOpsStore implements OpsStore {
       lateStaffEvents: this.events.filter((event) => event.kind.includes('late')).length,
       openMessages: this.messages.filter((message) => message.status === 'pending').length,
       generatedAt: new Date().toISOString(),
+    };
+  }
+
+  async hitRateLimit(input: { scope: string; key: string; windowMs: number; maxRequests: number }): Promise<OpsRateLimitHit> {
+    const now = Date.now();
+    const bucketKey = `${input.scope}:${input.key}`;
+    const windowStart = Math.floor(now / input.windowMs) * input.windowMs;
+    const bucket = this.rateLimits.get(bucketKey);
+    const next = !bucket || bucket.windowStart !== windowStart ? { windowStart, count: 1 } : { windowStart: bucket.windowStart, count: bucket.count + 1 };
+    this.rateLimits.set(bucketKey, next);
+    const resetAtMs = next.windowStart + input.windowMs;
+    return {
+      allowed: next.count <= input.maxRequests,
+      remaining: Math.max(0, input.maxRequests - next.count),
+      resetAt: new Date(resetAtMs).toISOString(),
+      retryAfterSeconds: Math.max(1, Math.ceil((resetAtMs - now) / 1000)),
     };
   }
 
@@ -329,6 +346,23 @@ describe('ops roles', () => {
     expect(reply.reply).toContain('2000 caracteres');
     expect(store.events).toHaveLength(0);
     expect(store.messages).toHaveLength(0);
+  });
+
+  test('rate limits repeated WhatsApp messages by chat before recording simulation events', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store, undefined, { whatsappRateLimit: { windowMs: 60_000, maxRequests: 2 } });
+    const context = { chatId: '5511@s.whatsapp.net', instanceId: 'inst', displayName: 'Marina' };
+
+    const first = await service.handleInboundMessage('vocês têm ração?', { ...context, messageId: 'wa-msg-1' });
+    const second = await service.handleInboundMessage('quero reservar um saco', { ...context, messageId: 'wa-msg-2' });
+    const third = await service.handleInboundMessage('e areia de gato?', { ...context, messageId: 'wa-msg-3' });
+
+    expect(first.action).toBe('unknown');
+    expect(second.action).toBe('unknown');
+    expect(third.action).toBe('rate_limited');
+    expect(third.handled).toBe(true);
+    expect(third.reply).toContain('muitas mensagens');
+    expect(store.events).toHaveLength(2);
   });
 
   test('rejects WhatsApp text that becomes empty after sanitization with a clear reply', async () => {

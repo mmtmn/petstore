@@ -55,13 +55,19 @@ PETCARE_AGENT_NAME
 PETCARE_API_HOST
 PETCARE_API_PORT
 PETCARE_DB_PATH
+PETCARE_HTTP_RATE_LIMIT_MAX
+PETCARE_HTTP_RATE_LIMIT_WINDOW_MS
 PETCARE_OPS_TICK_MS
 PETCARE_POSTGRES_URL
 PETCARE_SIM_SEED
+PETCARE_WHATSAPP_RATE_LIMIT_MAX
+PETCARE_WHATSAPP_RATE_LIMIT_WINDOW_MS
 PETSTORE_REPO_ROOT
 PETSTORE_SIM_API_CORS_ORIGIN
 PETSTORE_SIM_API_HOST
 PETSTORE_SIM_API_PORT
+PETSTORE_SIM_API_RATE_LIMIT_MAX
+PETSTORE_SIM_API_RATE_LIMIT_WINDOW_MS
 ```
 
 Este runbook lista somente nomes de variáveis.
@@ -113,8 +119,9 @@ Estado atual:
 - `unattended-upgrades` ativo.
 - Certbot timer ativo para renovação.
 - Units systemd usam `NoNewPrivileges=true`, `PrivateTmp=true`, `ProtectSystem=full` e `ReadWritePaths=/opt/petstore` quando possível.
+- Rate limit de aplicação ativo na API HTTP TypeScript, na API Go da simulação e no fluxo WhatsApp persistido em Postgres.
 
-Lacunas atuais da demo pública: dashboard/API sem autenticação própria, ausência de rate limit por usuário/telefone e logs sem redaction estruturada.
+Lacunas atuais da demo pública: dashboard/API sem autenticação própria e logs sem redaction estruturada.
 
 O contexto histórico dos problemas encontrados antes e depois do hardening está em [development-history.md](development-history.md).
 

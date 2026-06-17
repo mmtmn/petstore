@@ -1,6 +1,16 @@
 import { formatCents } from '../config';
 import { parseOpsRole, roleLabel, rolePrefix } from './roles';
-import { type OpsEvent, type OpsRole, type OpsRoleMessage, type OpsSnapshot, type OpsTickResult, type OwnerReport, type RoleContext, type RoleSubscription } from './types';
+import {
+  type OpsEvent,
+  type OpsRateLimitHit,
+  type OpsRole,
+  type OpsRoleMessage,
+  type OpsSnapshot,
+  type OpsTickResult,
+  type OwnerReport,
+  type RoleContext,
+  type RoleSubscription,
+} from './types';
 
 export interface OpsStore {
   migrate(): Promise<void>;
@@ -41,10 +51,22 @@ export interface OpsStore {
   listRecentMessages(limit: number): Promise<OpsRoleMessage[]>;
   listSubscriptions(): Promise<RoleSubscription[]>;
   ownerReport(): Promise<OwnerReport>;
+  hitRateLimit(input: { scope: string; key: string; windowMs: number; maxRequests: number }): Promise<OpsRateLimitHit>;
   close(): Promise<void>;
 }
 
 const DEFAULT_SIM_SEED = process.env.PETCARE_SIM_SEED ?? 'petcare-deterministic-v1';
+const DEFAULT_WHATSAPP_RATE_LIMIT_WINDOW_MS = positiveEnvInt('PETCARE_WHATSAPP_RATE_LIMIT_WINDOW_MS', 60_000);
+const DEFAULT_WHATSAPP_RATE_LIMIT_MAX = positiveEnvInt('PETCARE_WHATSAPP_RATE_LIMIT_MAX', 12);
+
+interface OpsRateLimitPolicy {
+  windowMs: number;
+  maxRequests: number;
+}
+
+interface OpsServiceOptions {
+  whatsappRateLimit?: OpsRateLimitPolicy | false;
+}
 
 interface OpsScenarioMessage {
   role: OpsRole;
@@ -559,6 +581,13 @@ function pickDeterministic<T>(items: T[], seed: string, tickNumber: number, grou
 
 function clampInt(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
+}
+
+function positiveEnvInt(key: string, fallback: number): number {
+  const value = process.env[key];
+  if (!value) return fallback;
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 function tickId(seed: string, tickNumber: number): string {
@@ -1250,9 +1279,19 @@ function formatTextTooLongReply(): string {
   return `Sua mensagem ficou longa demais para este atendimento (${MAX_WHATSAPP_TEXT_CHARS} caracteres no máximo). Envie um resumo em texto com produto, animal ou motivo da consulta.`;
 }
 
+function formatRateLimitedReply(retryAfterSeconds: number): string {
+  return `Recebi muitas mensagens em pouco tempo. Aguarde cerca de ${retryAfterSeconds} segundo(s) e envie novamente sua solicitação em texto.`;
+}
+
+function whatsappRateLimitKey(context: RoleContext): string {
+  const raw = context.chatId ?? context.phone ?? context.displayName ?? context.instanceId ?? 'unknown';
+  const clean = raw.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200);
+  return clean || 'unknown';
+}
+
 export interface OpsMessageReply {
   handled: boolean;
-  action: 'help' | 'out_of_scope' | 'support_only' | 'invalid_text' | 'text_too_long' | 'unknown';
+  action: 'help' | 'out_of_scope' | 'support_only' | 'invalid_text' | 'text_too_long' | 'rate_limited' | 'unknown';
   reply: string;
   messages?: OpsRoleMessage[];
   simulationEvent?: OpsEvent;
@@ -1278,6 +1317,7 @@ export class OpsService {
   constructor(
     private readonly store: OpsStore,
     private readonly seed = DEFAULT_SIM_SEED,
+    private readonly options: OpsServiceOptions = {},
   ) {}
 
   async close(): Promise<void> {
@@ -1536,7 +1576,31 @@ export class OpsService {
     };
   }
 
+  private async checkWhatsAppRateLimit(context: RoleContext): Promise<OpsRateLimitHit | null> {
+    const policy =
+      this.options.whatsappRateLimit === undefined
+        ? { windowMs: DEFAULT_WHATSAPP_RATE_LIMIT_WINDOW_MS, maxRequests: DEFAULT_WHATSAPP_RATE_LIMIT_MAX }
+        : this.options.whatsappRateLimit;
+    if (!policy) return null;
+
+    return this.store.hitRateLimit({
+      scope: 'whatsapp-inbound',
+      key: whatsappRateLimitKey(context),
+      windowMs: policy.windowMs,
+      maxRequests: policy.maxRequests,
+    });
+  }
+
   async handleInboundMessage(message: string, context: RoleContext = contextFromEnv()): Promise<OpsMessageReply> {
+    const rateLimit = await this.checkWhatsAppRateLimit(context);
+    if (rateLimit && !rateLimit.allowed) {
+      return {
+        handled: true,
+        action: 'rate_limited',
+        reply: `[Assistente]\n${formatRateLimitedReply(rateLimit.retryAfterSeconds)}`,
+      };
+    }
+
     const cleanMessage = sanitizeInboundText(message);
     if (!cleanMessage) {
       return {

@@ -19,10 +19,12 @@ import (
 )
 
 type config struct {
-	Addr       string
-	Database   string
-	RepoRoot   string
-	CorsOrigin string
+	Addr                string
+	Database            string
+	RepoRoot            string
+	CorsOrigin          string
+	RateLimitWindow     time.Duration
+	RateLimitMaxRequest int
 }
 
 type ownerReport struct {
@@ -117,8 +119,9 @@ type actionRequest struct {
 }
 
 type server struct {
-	cfg config
-	db  *sql.DB
+	cfg     config
+	db      *sql.DB
+	limiter *rateLimiter
 }
 
 func main() {
@@ -135,13 +138,13 @@ func main() {
 		log.Fatal(err)
 	}
 
-	s := &server{cfg: cfg, db: db}
+	s := &server{cfg: cfg, db: db, limiter: newRateLimiter(cfg.RateLimitMaxRequest, cfg.RateLimitWindow, time.Now)}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.withCORS(s.health))
-	mux.HandleFunc("GET /api/state", s.withCORS(s.state))
-	mux.HandleFunc("POST /api/demo-roles", s.withCORS(s.demoRoles))
-	mux.HandleFunc("POST /api/tick", s.withCORS(s.tick))
-	mux.HandleFunc("POST /api/action", s.withCORS(s.action))
+	mux.HandleFunc("GET /api/state", s.withCORS(s.withRateLimit(s.state)))
+	mux.HandleFunc("POST /api/demo-roles", s.withCORS(s.withRateLimit(s.demoRoles)))
+	mux.HandleFunc("POST /api/tick", s.withCORS(s.withRateLimit(s.tick)))
+	mux.HandleFunc("POST /api/action", s.withCORS(s.withRateLimit(s.action)))
 	mux.HandleFunc("OPTIONS /", s.withCORS(func(w http.ResponseWriter, r *http.Request) {}))
 
 	log.Printf("sim-api listening on %s", cfg.Addr)
@@ -156,10 +159,12 @@ func loadConfig() config {
 	port := getenv("PETSTORE_SIM_API_PORT", "8790")
 	host := getenv("PETSTORE_SIM_API_HOST", "127.0.0.1")
 	return config{
-		Addr:       host + ":" + port,
-		Database:   postgresURL(getenv("PETCARE_POSTGRES_URL", "postgres://petstore:petstore@localhost:5432/petstore")),
-		RepoRoot:   root,
-		CorsOrigin: getenv("PETSTORE_SIM_API_CORS_ORIGIN", "http://localhost:3000"),
+		Addr:                host + ":" + port,
+		Database:            postgresURL(getenv("PETCARE_POSTGRES_URL", "postgres://petstore:petstore@localhost:5432/petstore")),
+		RepoRoot:            root,
+		CorsOrigin:          getenv("PETSTORE_SIM_API_CORS_ORIGIN", "http://localhost:3000"),
+		RateLimitWindow:     time.Duration(getenvInt("PETSTORE_SIM_API_RATE_LIMIT_WINDOW_MS", 60000)) * time.Millisecond,
+		RateLimitMaxRequest: getenvInt("PETSTORE_SIM_API_RATE_LIMIT_MAX", 300),
 	}
 }
 
@@ -168,6 +173,18 @@ func getenv(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func getenvInt(key string, fallback int) int {
+	value := os.Getenv(key)
+	if value == "" {
+		return fallback
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed <= 0 {
+		return fallback
+	}
+	return parsed
 }
 
 func postgresURL(raw string) string {
@@ -185,8 +202,22 @@ func (s *server) withCORS(next http.HandlerFunc) http.HandlerFunc {
 		w.Header().Set("Access-Control-Allow-Origin", s.cfg.CorsOrigin)
 		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		w.Header().Set("Access-Control-Expose-Headers", "Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next(w, r)
+	}
+}
+
+func (s *server) withRateLimit(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		result := s.limiter.allow(clientKey(r))
+		setRateLimitHeaders(w, result)
+		if !result.Allowed {
+			w.Header().Set("Retry-After", strconv.Itoa(result.RetryAfterSeconds))
+			writeJSON(w, http.StatusTooManyRequests, map[string]any{"ok": false, "error": "Muitas requisições. Tente novamente em instantes."})
 			return
 		}
 		next(w, r)

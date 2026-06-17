@@ -4,7 +4,12 @@ import { createHttpApp } from './app';
 
 const config = loadConfig();
 const services = createAppServices(config.dbPath);
-const app = createHttpApp(services.service);
+const app = createHttpApp(services.service, {
+  rateLimit: {
+    windowMs: config.httpRateLimitWindowMs,
+    maxRequests: config.httpRateLimitMax,
+  },
+});
 
 const server = Bun.serve({
   hostname: config.apiHost,

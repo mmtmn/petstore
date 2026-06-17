@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { createHttpApp } from '../src/http/app';
+import { createHttpApp, type HttpAppOptions } from '../src/http/app';
 import { makeTestServices } from './helpers';
 
 let current: ReturnType<typeof makeTestServices> | null = null;
 
-function app() {
+function app(options?: HttpAppOptions) {
   current = makeTestServices();
-  return createHttpApp(current.service);
+  return createHttpApp(current.service, options);
 }
 
 afterEach(() => {
@@ -96,5 +96,22 @@ describe('HTTP API', () => {
     const body = (await response.json()) as { quote: { totalCents: number }; notification: { audience: string } };
     expect(body.quote.totalCents).toBe(9980);
     expect(body.notification.audience).toBe('inventory');
+  });
+
+  test('rate limits repeated requests per forwarded client', async () => {
+    const testApp = app({ rateLimit: { windowMs: 60_000, maxRequests: 2 } });
+    const headers = { 'x-forwarded-for': '203.0.113.10' };
+
+    expect((await testApp.request('/inventory/search?species=all', { headers })).status).toBe(200);
+    expect((await testApp.request('/adoptions', { headers })).status).toBe(200);
+
+    const limited = await testApp.request('/staff/notifications', { headers });
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('retry-after')).toBeTruthy();
+    expect(limited.headers.get('x-ratelimit-limit')).toBe('2');
+    expect(limited.headers.get('x-ratelimit-remaining')).toBe('0');
+
+    const otherClient = await testApp.request('/staff/notifications', { headers: { 'x-forwarded-for': '203.0.113.11' } });
+    expect(otherClient.status).toBe(200);
   });
 });

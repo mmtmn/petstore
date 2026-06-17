@@ -88,7 +88,7 @@ Regras locais:
 - O agente sempre chama `./whatsapp-turn` primeiro em turnos do Omni.
 - Se `./whatsapp-turn` retorna `handled: true`, o turno já foi encerrado com `omni done`.
 - Se retorna `handled: false`, o agente continua apenas para atendimento Pet Store e deve enviar exatamente uma resposta final.
-- O agente não deve chamar comandos internos de papel em turnos de WhatsApp.
+- O contrato do agente bloqueia comandos internos de papel em turnos de WhatsApp.
 - `scripts/register-agent.sh` registra o agente no Genie com provider `codex` neste ambiente.
 - `scripts/wire-omni.sh` usa `omni connect <instance-id> petcare-concierge` para criar/reutilizar o provider `nats-genie` e ligar a instância ao agente.
 - `scripts/install-wizard.sh` automatiza setup local e start de Postgres, daemon, API e dashboard.

@@ -79,3 +79,10 @@ export interface OpsSnapshot {
   subscriptions: RoleSubscription[];
   generatedAt: string;
 }
+
+export interface OpsRateLimitHit {
+  allowed: boolean;
+  remaining: number;
+  resetAt: string;
+  retryAfterSeconds: number;
+}

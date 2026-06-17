@@ -24,7 +24,7 @@ Auditoria prática do código local para o teste técnico: WhatsApp via Omni, Ge
 - **Proxy em produção:** o dashboard público usa rota relativa `/sim-api`, evitando chamadas do navegador para serviços locais como `localhost:8790`.
 - **Hardening do droplet:** UFW ativo, SSH por chave, root login desativado, senha SSH desativada, fail2ban em `sshd`, unattended-upgrades e Certbot timer.
 - **Isolamento systemd:** serviços próprios usam `NoNewPrivileges`, `PrivateTmp`, `ProtectSystem=full` e portas internas em `127.0.0.1` quando aplicável.
-- **Segredos fora do git:** `.env` não deve ser commitado; `.env.example` só documenta nomes de variáveis.
+- **Ambiente local fora do git:** `.env` é ignorado pelo repositório; `.env.example` só documenta nomes de variáveis.
 - **SCA local:** Bun Security Scanner API usa `@bun-security-scanner/osv` no root e no `apps/sim-web`.
 - **Scanner amplo:** `scripts/security-scan.sh` roda OSV/Bun e Trivy para dependências, segredos e misconfig.
 - **Monitoramento no GitHub:** `.github/dependabot.yml` abre PRs semanais para npm/Bun, Go modules e Docker.
@@ -41,6 +41,7 @@ Auditoria prática do código local para o teste técnico: WhatsApp via Omni, Ge
 | Mensagens inválidas sem resposta | Fallback profissional para mídia, texto ausente, texto inválido, texto longo e falha temporária | Baixo |
 | Mensagens muito longas | Limite de 2000 caracteres antes de acionar ferramentas/modelo | Baixo |
 | Entrada HTTP inválida | Zod + 4xx + limite de body | Baixo |
+| Abuso por repetição de requisições | Rate limit por cliente na API TypeScript, API Go e fluxo WhatsApp por chat | Baixo para demonstração |
 | Exposição de ambiente | Arquivos locais ignorados e Trivy com verificação de credenciais | Médio se operador colar credencial em logs |
 | Dependência de WhatsApp/Baileys | Pairing documentado e troubleshooting | Médio por instabilidade externa |
 | Dashboard de demo sem autenticação | Nginx expõe apenas rotas necessárias; serviços ficam em localhost; sem segredos no frontend; uso limitado a demonstração | Médio se usado como operação real |
@@ -51,7 +52,6 @@ Auditoria prática do código local para o teste técnico: WhatsApp via Omni, Ge
 
 - Dashboard e API de simulação sem autenticação própria.
 - Postgres local com credenciais de demonstração.
-- HTTP e fluxo WhatsApp sem rate limit dedicado.
 - Logs sem redaction estruturada de telefone e mensagens sensíveis.
 - Ausência de teste end-to-end automatizado com Omni real.
 - Scan de dependências ainda local, fora de CI.
