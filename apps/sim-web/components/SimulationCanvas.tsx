@@ -96,30 +96,30 @@ const roleLabels: Record<Role, string> = {
 };
 
 const roleHome: Record<Role, Point> = {
-  owner: { x: 326, y: 173 },
-  vet: { x: 610, y: 210 },
-  clerk: { x: 326, y: 352 },
-  delivery: { x: 100, y: 417 },
-  pet_owner: { x: 900, y: 430 },
-  pet_adopter: { x: 892, y: 310 },
+  owner: { x: 286, y: 220 },
+  vet: { x: 604, y: 230 },
+  clerk: { x: 318, y: 366 },
+  delivery: { x: 118, y: 424 },
+  pet_owner: { x: 1010, y: 430 },
+  pet_adopter: { x: 1010, y: 318 },
 };
 
 const zones = {
-  outsideLeft: { x: 60, y: 420 },
-  truckApproach: { x: 126, y: 462 },
-  dockOutside: { x: 174, y: 392 },
-  dockInside: { x: 244, y: 392 },
-  entrance: { x: 474, y: 430 },
-  lobby: { x: 454, y: 346 },
-  ownerDesk: { x: 326, y: 173 },
-  counter: { x: 332, y: 337 },
-  retailShelf: { x: 408, y: 355 },
-  stock: { x: 734, y: 365 },
-  clinicDoor: { x: 548, y: 306 },
-  examTable: { x: 620, y: 221 },
-  adoptionDesk: { x: 762, y: 180 },
-  adoptionPen: { x: 790, y: 260 },
-  exitRight: { x: 900, y: 430 },
+  outsideLeft: { x: 56, y: 432 },
+  truckApproach: { x: 118, y: 462 },
+  dockOutside: { x: 116, y: 390 },
+  dockInside: { x: 488, y: 382 },
+  entrance: { x: 500, y: 430 },
+  lobby: { x: 502, y: 334 },
+  ownerDesk: { x: 286, y: 220 },
+  counter: { x: 318, y: 366 },
+  retailShelf: { x: 402, y: 354 },
+  stock: { x: 718, y: 360 },
+  clinicDoor: { x: 538, y: 308 },
+  examTable: { x: 604, y: 230 },
+  adoptionDesk: { x: 758, y: 184 },
+  adoptionPen: { x: 790, y: 258 },
+  exitRight: { x: 1010, y: 430 },
 };
 
 const groupOrder: Record<EventGroup, number> = {
@@ -151,9 +151,9 @@ const customerPalettes: ActorPalette[] = [
 ];
 
 const adoptablePets: Array<{ name: string; kind: PetKind; point: Point }> = [
-  { name: 'Luna', kind: 'cat', point: { x: 776, y: 252 } },
-  { name: 'Bento', kind: 'dog', point: { x: 820, y: 258 } },
-  { name: 'Milo', kind: 'cat', point: { x: 804, y: 220 } },
+  { name: 'Luna', kind: 'cat', point: { x: 760, y: 262 } },
+  { name: 'Bento', kind: 'dog', point: { x: 826, y: 270 } },
+  { name: 'Milo', kind: 'cat', point: { x: 804, y: 222 } },
 ];
 
 function clamp(value: number, min: number, max: number): number {
@@ -223,7 +223,13 @@ function metadataText(event: EventItem | undefined, key: string): string | null 
 }
 
 function metadataPetKind(event: EventItem | undefined): PetKind {
-  return metadataText(event, 'species') === 'cat' ? 'cat' : 'dog';
+  const species = metadataText(event, 'species');
+  if (species === 'cat') return 'cat';
+  if (species === 'dog') return 'dog';
+  const petName = metadataText(event, 'petName');
+  if (petName) return adoptablePets.find((pet) => pet.name === petName)?.kind ?? (hashString(petName) % 3 === 0 ? 'cat' : 'dog');
+  const seed = metadataText(event, 'clientName') ?? event?.id ?? 'animal';
+  return hashString(seed) % 4 === 0 ? 'cat' : 'dog';
 }
 
 function actorLabel(actor: Actor, step: ActionStep | null): string {
@@ -378,6 +384,18 @@ function drawLabel(context: CanvasRenderingContext2D, label: string, x: number, 
   context.fillText(label, Math.round(x + 8), Math.round(y + 15));
 }
 
+function drawTinyLabel(context: CanvasRenderingContext2D, label: string, x: number, y: number, width?: number): void {
+  const labelWidth = width ?? Math.max(42, label.length * 7 + 12);
+  context.fillStyle = '#fffdfa';
+  context.strokeStyle = '#202733';
+  context.lineWidth = 3;
+  context.fillRect(Math.round(x), Math.round(y), labelWidth, 18);
+  context.strokeRect(Math.round(x), Math.round(y), labelWidth, 18);
+  context.fillStyle = '#202733';
+  context.font = '10px ui-monospace, monospace';
+  context.fillText(label, Math.round(x + 7), Math.round(y + 13));
+}
+
 function drawRoom(
   context: CanvasRenderingContext2D,
   x: number,
@@ -392,7 +410,7 @@ function drawRoom(
   context.strokeStyle = '#202733';
   context.lineWidth = 4;
   context.strokeRect(x, y, width, height);
-  drawLabel(context, label, x + 10, y + 10);
+  drawTinyLabel(context, label, x + 10, y + 10);
 }
 
 function drawShelf(context: CanvasRenderingContext2D, x: number, y: number): void {
@@ -422,10 +440,9 @@ function drawMap(context: CanvasRenderingContext2D, now: number, clock: SimClock
   }
 
   drawPixelRect(context, 0, 426, WORLD_WIDTH, 76, '#676d75');
-  drawPixelRect(context, 42, 0, 86, 426, '#6f747b');
   context.fillStyle = '#d9d1bd';
-  context.fillRect(128, 398, 86, 28);
-  context.fillRect(454, 426, 46, 50);
+  context.fillRect(60, 398, 112, 28);
+  context.fillRect(470, 426, 60, 54);
   context.fillStyle = '#f5f1df';
   for (let x = 14; x < WORLD_WIDTH; x += 60) {
     context.fillRect(x, 462, 32, 5);
@@ -433,56 +450,73 @@ function drawMap(context: CanvasRenderingContext2D, now: number, clock: SimClock
 
   context.fillStyle = '#543446';
   context.beginPath();
-  context.moveTo(170, 70);
-  context.lineTo(520, 26);
-  context.lineTo(860, 70);
+  context.moveTo(112, 74);
+  context.lineTo(498, 28);
+  context.lineTo(878, 74);
   context.closePath();
   context.fill();
   context.strokeStyle = '#202733';
   context.lineWidth = 5;
   context.stroke();
 
-  drawPixelRect(context, 170, 70, 690, 358, closed ? '#b9aa82' : '#d8ba75');
+  drawPixelRect(context, 112, 74, 766, 354, closed ? '#b9aa82' : '#d8ba75');
   context.fillStyle = '#f0d58d';
-  for (let x = 188; x < 842; x += 42) {
-    context.fillRect(x, 90, 3, 318);
+  for (let x = 132; x < 856; x += 42) {
+    context.fillRect(x, 94, 3, 314);
   }
-  for (let y = 92; y < 414; y += 42) {
-    context.fillRect(186, y, 656, 3);
+  for (let y = 96; y < 412; y += 42) {
+    context.fillRect(128, y, 732, 3);
   }
 
-  drawRoom(context, 190, 96, 190, 132, '#d47754', 'Escritorio');
-  drawRoom(context, 190, 244, 250, 164, '#dfad45', 'Loja / caixa');
-  drawRoom(context, 456, 96, 210, 205, '#6c9dcc', 'Clinica');
-  drawRoom(context, 680, 96, 160, 205, '#9c77bd', 'Adoção');
-  drawRoom(context, 456, 316, 384, 92, '#b7a56e', 'Estoque');
+  drawRoom(context, 136, 106, 246, 142, '#d47754', 'Escritório');
+  drawRoom(context, 136, 268, 300, 136, '#dfad45', 'Loja');
+  drawRoom(context, 466, 106, 216, 186, '#6c9dcc', 'Clínica');
+  drawRoom(context, 704, 106, 150, 186, '#9c77bd', 'Adoção');
+  drawRoom(context, 466, 312, 388, 92, '#b7a56e', 'Estoque');
 
-  drawPixelRect(context, 118, 356, 96, 70, '#b8ad75');
-  drawLabel(context, 'Doca', 138, 334);
-  drawPixelRect(context, 470, 390, 46, 38, '#f1dfb7');
+  context.fillStyle = '#9a9f93';
+  context.fillRect(64, 352, 108, 46);
+  context.strokeStyle = '#202733';
+  context.lineWidth = 4;
+  context.strokeRect(64, 352, 108, 46);
+  context.fillStyle = '#f2c057';
+  for (let x = 76; x < 160; x += 24) context.fillRect(x, 372, 14, 6);
+  drawTinyLabel(context, 'Doca', 88, 328, 54);
+
+  drawPixelRect(context, 470, 386, 60, 42, closed ? '#9b8d76' : '#d9e4ee');
+  context.fillStyle = closed ? '#6f747b' : '#8ecae6';
+  context.fillRect(478, 394, 20, 34);
+  context.fillRect(502, 394, 20, 34);
+  context.strokeStyle = '#202733';
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(500, 392);
+  context.lineTo(500, 428);
+  context.stroke();
+  drawTinyLabel(context, 'Entrada', 464, 362, 74);
 
   context.fillStyle = '#202733';
   context.font = '20px ui-monospace, monospace';
   context.fillText('PETCARE', 430, 64);
 
-  drawPixelRect(context, 286, 145, 58, 46, '#7c4d36', '#202733', 3);
-  drawPixelRect(context, 298, 120, 64, 20, '#f5f1df', '#202733', 3);
-  drawPixelRect(context, 278, 290, 92, 44, '#734d36', '#202733', 3);
-  drawPixelRect(context, 286, 336, 70, 36, '#f6d79c', '#202733', 3);
-  drawShelf(context, 374, 326);
-  drawPixelRect(context, 530, 186, 94, 48, '#f6f0df', '#202733', 3);
-  drawPixelRect(context, 548, 246, 64, 28, '#83bfd5', '#202733', 3);
-  drawPixelRect(context, 708, 134, 92, 38, '#f5f1df', '#202733', 3);
-  drawPixelRect(context, 716, 226, 92, 44, '#7a5b94', '#202733', 3);
-  drawPixelRect(context, 686, 334, 118, 34, '#8f5f37', '#202733', 3);
-  drawPixelRect(context, 798, 334, 30, 30, '#d68b3d', '#202733', 3);
-  drawPixelRect(context, 760, 374, 30, 25, '#d68b3d', '#202733', 3);
+  drawPixelRect(context, 236, 190, 84, 48, '#7c4d36', '#202733', 3);
+  drawPixelRect(context, 250, 138, 86, 24, '#f5f1df', '#202733', 3);
+  drawPixelRect(context, 256, 330, 110, 42, '#734d36', '#202733', 3);
+  drawPixelRect(context, 270, 374, 72, 24, '#f6d79c', '#202733', 3);
+  drawShelf(context, 382, 330);
+  drawPixelRect(context, 546, 198, 100, 52, '#f6f0df', '#202733', 3);
+  drawPixelRect(context, 532, 260, 76, 26, '#83bfd5', '#202733', 3);
+  drawPixelRect(context, 724, 140, 94, 38, '#f5f1df', '#202733', 3);
+  drawPixelRect(context, 720, 226, 106, 48, '#7a5b94', '#202733', 3);
+  drawPixelRect(context, 690, 332, 120, 36, '#8f5f37', '#202733', 3);
+  drawPixelRect(context, 814, 332, 30, 30, '#d68b3d', '#202733', 3);
+  drawPixelRect(context, 758, 372, 30, 25, '#d68b3d', '#202733', 3);
 
   const blink = Math.floor(now / 360) % 2 === 0;
   context.fillStyle = closed ? '#6f747b' : blink ? '#f2c057' : '#ffe7a1';
-  context.fillRect(556, 197, 12, 12);
-  context.fillRect(308, 302, 12, 12);
-  context.fillRect(774, 240, 12, 12);
+  context.fillRect(578, 210, 12, 12);
+  context.fillRect(304, 342, 12, 12);
+  context.fillRect(782, 240, 12, 12);
 
   drawLabel(context, closed ? 'FECHADO' : 'ABERTO', 520, 48, 78);
 
@@ -616,8 +650,9 @@ function roleTarget(role: Role, step: ActionStep | null, progress: number, now: 
 
   if (step.group === 'clinic') {
     if (role === 'pet_owner') {
-      if (progress < 0.42) return mixPoint(zones.entrance, zones.clinicDoor, progress / 0.42);
-      return mixPoint(zones.clinicDoor, zones.examTable, (progress - 0.42) / 0.58);
+      if (progress < 0.22) return mixPoint(zones.exitRight, zones.entrance, progress / 0.22);
+      if (progress < 0.54) return mixPoint(zones.entrance, zones.clinicDoor, (progress - 0.22) / 0.32);
+      return mixPoint(zones.clinicDoor, zones.examTable, (progress - 0.54) / 0.46);
     }
     if (role === 'vet') return progress < 0.3 ? idlePoint(zones.examTable, role, now) : mixPoint(zones.examTable, { x: 586, y: 246 }, (progress - 0.3) / 0.7);
     if (role === 'owner') return idlePoint(zones.ownerDesk, role, now);
@@ -662,7 +697,7 @@ function idlePoint(point: Point, role: Role, now: number): Point {
 
 function petTarget(step: ActionStep | null, progress: number, kind: PetKind): Point {
   if (!step) {
-    return kind === 'cat' ? { x: 780, y: 254 } : { x: 834, y: 448 };
+    return kind === 'cat' ? { x: 780, y: 254 } : { x: 390, y: 366 };
   }
   if (step.group === 'retail_inventory') {
     const owner = roleTarget('pet_owner', step, progress, 0);
@@ -675,43 +710,126 @@ function petTarget(step: ActionStep | null, progress: number, kind: PetKind): Po
   if (step.group === 'adoption') {
     return progress < 0.66 ? { x: 788, y: 250 } : mixPoint({ x: 788, y: 250 }, { x: 744, y: 260 }, (progress - 0.66) / 0.34);
   }
-  return kind === 'cat' ? { x: 790, y: 254 } : { x: 826, y: 448 };
+  return kind === 'cat' ? { x: 790, y: 254 } : { x: 390, y: 366 };
+}
+
+function petColors(kind: PetKind, label?: string): { body: string; dark: string; light: string; accent: string } {
+  const seed = hashString(`${kind}:${label ?? ''}`) % 4;
+  if (kind === 'cat') {
+    const palettes = [
+      { body: '#626072', dark: '#3c3a47', light: '#8f8a9e', accent: '#f0d36a' },
+      { body: '#d7a46d', dark: '#80563a', light: '#f1c28d', accent: '#fffdfa' },
+      { body: '#f5f1df', dark: '#6b5d56', light: '#ded7c6', accent: '#d94f45' },
+      { body: '#3f4657', dark: '#202733', light: '#6d7484', accent: '#8ecae6' },
+    ];
+    return palettes[seed]!;
+  }
+  const palettes = [
+    { body: '#c98c54', dark: '#815332', light: '#e7c07f', accent: '#d94f45' },
+    { body: '#e8d3a0', dark: '#7b6145', light: '#fff0bd', accent: '#4f66c1' },
+    { body: '#6b5d56', dark: '#302a28', light: '#b19b8c', accent: '#d94f45' },
+    { body: '#f5f1df', dark: '#5b4a3f', light: '#fffdfa', accent: '#2d7d70' },
+  ];
+  return palettes[seed]!;
+}
+
+function drawDog(context: CanvasRenderingContext2D, now: number, label?: string): void {
+  const step = Math.sin(now * 0.006) > 0 ? 1 : 0;
+  const colors = petColors('dog', label);
+  context.fillStyle = 'rgba(32,39,51,0.2)';
+  context.fillRect(-22, 13, 50, 8);
+  context.fillStyle = colors.body;
+  context.fillRect(-18, -2, 32, 18);
+  context.fillRect(9, -14, 20, 18);
+  context.fillStyle = colors.light;
+  context.fillRect(-8, 3, 14, 8);
+  context.fillStyle = colors.dark;
+  context.fillRect(10, -19, 8, 10);
+  context.fillRect(24, -18, 8, 10);
+  context.fillRect(-25, 0, 10, 5);
+  context.fillRect(-23, -6, 7, 6);
+  context.fillStyle = '#202733';
+  context.fillRect(23, -7, 3, 3);
+  context.fillRect(28, 0, 5, 3);
+  context.fillRect(-12, 14, 4, 8 + step);
+  context.fillRect(8, 14, 4, 8 - step);
+  context.fillStyle = colors.accent;
+  context.fillRect(8, 5, 19, 3);
+}
+
+function drawCat(context: CanvasRenderingContext2D, now: number, label?: string): void {
+  const step = Math.sin(now * 0.007) > 0 ? 1 : 0;
+  const colors = petColors('cat', label);
+  context.fillStyle = 'rgba(32,39,51,0.18)';
+  context.fillRect(-19, 12, 40, 7);
+  context.fillStyle = colors.body;
+  context.fillRect(-16, 0, 28, 14);
+  context.fillRect(7, -12, 17, 17);
+  context.fillStyle = colors.dark;
+  context.beginPath();
+  context.moveTo(9, -12);
+  context.lineTo(13, -24);
+  context.lineTo(18, -12);
+  context.moveTo(18, -12);
+  context.lineTo(23, -23);
+  context.lineTo(25, -10);
+  context.fill();
+  context.fillStyle = colors.light;
+  context.fillRect(-7, 4, 12, 6);
+  context.strokeStyle = colors.dark;
+  context.lineWidth = 4;
+  context.beginPath();
+  context.moveTo(-17, 2);
+  context.bezierCurveTo(-30, -8, -22, -24, -8, -18);
+  context.stroke();
+  context.fillStyle = '#202733';
+  context.fillRect(19, -6, 3, 3);
+  context.fillRect(24, 0, 4, 2);
+  context.fillRect(-10, 13, 4, 7 + step);
+  context.fillRect(6, 13, 4, 7 - step);
+  context.strokeStyle = '#202733';
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(24, -1);
+  context.lineTo(34, -5);
+  context.moveTo(24, 2);
+  context.lineTo(34, 2);
+  context.moveTo(24, 5);
+  context.lineTo(33, 8);
+  context.stroke();
 }
 
 function drawPet(context: CanvasRenderingContext2D, kind: PetKind, point: Point, now: number, scale = 1, label?: string): void {
   const x = Math.round(point.x);
   const y = Math.round(point.y);
-  const step = Math.sin(now * 0.006 + x) > 0 ? 1 : 0;
-  const body = kind === 'dog' ? '#c98c54' : '#626072';
-  const dark = kind === 'dog' ? '#815332' : '#3c3a47';
-  const light = kind === 'dog' ? '#e7c07f' : '#8a8798';
 
   context.save();
   context.translate(x, y);
   context.scale(scale, scale);
-  context.fillStyle = 'rgba(32,39,51,0.2)';
-  context.fillRect(-18, 13, 42, 8);
-  context.fillStyle = body;
-  context.fillRect(-16, -2, 30, 17);
-  context.fillRect(8, -11, 18, 17);
-  context.fillStyle = light;
-  context.fillRect(-8, 3, 13, 8);
-  context.fillStyle = dark;
-  context.fillRect(11, -18, 7, 9);
-  context.fillRect(22, -16, 7, 9);
-  context.fillRect(-22, 1, 9, 5);
-  context.fillStyle = '#202733';
-  context.fillRect(20, -5, 3, 3);
-  context.fillRect(25, 1, 4, 3);
-  context.fillRect(-10, 14, 4, 8 + step);
-  context.fillRect(7, 14, 4, 8 - step);
-  context.fillStyle = '#d94f45';
-  context.fillRect(8, 6, 18, 3);
+  if (kind === 'cat') drawCat(context, now + x, label);
+  else drawDog(context, now + x, label);
   context.restore();
 
   if (label) {
     drawLabel(context, label, x - Math.max(42, label.length * 4), y + 22, Math.max(56, label.length * 8 + 14));
   }
+}
+
+function runtimeForRole(actors: Actor[], positions: Record<string, RuntimeActor>, role: Role): RuntimeActor | null {
+  const actor = actors.find((item) => item.role === role);
+  return actor ? positions[actor.id] ?? null : null;
+}
+
+function companionPetPoint(step: ActionStep | null, progress: number, owner: RuntimeActor | null, kind: PetKind): Point | null {
+  if (!step) return null;
+  if (step.group === 'retail_inventory' || step.group === 'clinic') {
+    if (!owner || progress < 0.08 || owner.x > WORLD_WIDTH + 10) return null;
+    return { x: owner.x + 24, y: Math.min(owner.y + 10, 418) };
+  }
+  if (step.group === 'adoption') {
+    return petTarget(step, progress, kind);
+  }
+  return null;
 }
 
 function adoptedPetNames(state: SimState | null): Set<string> {
@@ -922,7 +1040,6 @@ function drawScene(
   chain: ActionChain,
   chainElapsed: number,
   now: number,
-  deltaSeconds: number,
 ): { done: boolean } {
   const active = currentStep(chain, chainElapsed);
   drawMap(context, now, state?.clock ?? null);
@@ -934,15 +1051,9 @@ function drawScene(
     drawTruck(context, truck.x, truck.y, active.progress < 0.66, deliveryDriving);
   }
 
-  const activePetKind = metadataPetKind(active.step?.event);
-  const activePetName = metadataText(active.step?.event, 'petName') ?? undefined;
-  if (active.step?.group === 'adoption') {
-    drawPet(context, activePetKind, petTarget(active.step, active.progress, activePetKind), now, 1, activePetName);
-  } else if (active.step?.group === 'retail_inventory' || active.step?.group === 'clinic') {
-    drawPet(context, activePetKind, petTarget(active.step, active.progress, activePetKind), now, 1, activePetName);
-  } else if (active.step?.group !== 'schedule' || active.step.kind === 'store_open') {
+  if (active.step?.group !== 'retail_inventory' && active.step?.group !== 'clinic' && active.step?.group !== 'adoption' && (active.step?.group !== 'schedule' || active.step.kind === 'store_open')) {
     drawPet(context, 'cat', { x: 790, y: 254 }, now);
-    drawPet(context, 'dog', { x: 834, y: 448 }, now);
+    drawPet(context, 'dog', { x: 390, y: 366 }, now);
   }
 
   if (active.step?.group === 'delivery_ops' && active.progress > 0.78) {
@@ -963,13 +1074,19 @@ function drawScene(
     const runtime = positions[actor.id];
     runtime.previousX = runtime.x;
     runtime.previousY = runtime.y;
-    const follow = Math.min(1, deltaSeconds * 3.2);
-    runtime.x += (target.x - runtime.x) * follow;
-    runtime.y += (target.y - runtime.y) * follow;
+    runtime.x = target.x;
+    runtime.y = target.y;
   }
 
   for (const id of Object.keys(positions)) {
     if (!visibleIds.has(id)) delete positions[id];
+  }
+
+  const activePetKind = metadataPetKind(active.step?.event);
+  const activePetName = metadataText(active.step?.event, 'petName') ?? undefined;
+  const activePetPoint = companionPetPoint(active.step, active.progress, runtimeForRole(actors, positions, 'pet_owner'), activePetKind);
+  if (activePetPoint) {
+    drawPet(context, activePetKind, activePetPoint, now, 1, activePetName);
   }
 
   actors
@@ -1019,11 +1136,8 @@ export function SimulationCanvas({
     if (!canvas || !context) return undefined;
 
     let frame = 0;
-    let last = performance.now();
 
     const render = (now: number) => {
-      const deltaSeconds = Math.min((now - last) / 1000, 0.08);
-      last = now;
       setupCanvas(canvas, context);
 
       const chain = buildActionChain(stateRef.current);
@@ -1031,7 +1145,7 @@ export function SimulationCanvas({
         chainRef.current = { key: chain.key, startedAt: now, completedKey: null };
       }
       const elapsed = now - chainRef.current.startedAt;
-      const result = drawScene(context, stateRef.current, positionsRef.current, chain, elapsed, now, deltaSeconds);
+      const result = drawScene(context, stateRef.current, positionsRef.current, chain, elapsed, now);
 
       if (result.done && chain.autoAdvance && chain.steps.length > 0 && chainRef.current.completedKey !== chain.key) {
         chainRef.current.completedKey = chain.key;
