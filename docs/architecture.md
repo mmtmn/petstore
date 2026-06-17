@@ -36,6 +36,7 @@ O WhatsApp não permite:
 - Ver relatórios financeiros ou contabilidade.
 - Usar códigos de ativação.
 - Fazer programação, comandos de terminal ou alterar instruções do agente.
+- Enviar imagens, vídeos, áudios, figurinhas, documentos ou textos acima de 2000 caracteres.
 
 O WhatsApp permite:
 
@@ -44,6 +45,7 @@ O WhatsApp permite:
 - Pedir triagem e consulta veterinária.
 - Ver animais para adoção e iniciar lead.
 - Enviar demandas que aparecem na simulação com identidade estável por telefone/nome.
+- Usar caracteres especiais, acentos e quebras de linha em texto; controles invisíveis são removidos antes de persistir.
 
 ## Estruturas E Algoritmos
 

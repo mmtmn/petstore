@@ -32,8 +32,22 @@ interface OmniMessage {
     resolvedPhoneJid?: string;
     resolvedSenderPhone?: string;
     pushName?: string;
+    messageType?: string;
+    type?: string;
+    mediaType?: string;
+    mimeType?: string;
+    mimetype?: string;
+    message?: Record<string, unknown>;
+    messages?: Record<string, unknown>;
+    [key: string]: unknown;
   } | null;
 }
+
+const TEXT_ONLY_REPLY = [
+  '[Assistente]',
+  'Por enquanto, este atendimento aceita apenas mensagens de texto.',
+  'Não consigo processar imagens, vídeos, áudios, figurinhas ou documentos. Descreva sua solicitação em texto, por favor.',
+].join('\n');
 
 function parseFlags(argv: string[]): Flags {
   const flags: Flags = new Map();
@@ -83,8 +97,8 @@ function isUuid(value: string | undefined): boolean {
   return !!value && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-function latestInboundText(messages: OmniMessage[]): OmniMessage | null {
-  return messages.find((message) => !message.isFromMe && !!message.textContent?.trim()) ?? null;
+function latestInbound(messages: OmniMessage[]): OmniMessage | null {
+  return messages.find((message) => !message.isFromMe) ?? null;
 }
 
 function roleChatId(message: OmniMessage, fallback?: string): string | undefined {
@@ -107,11 +121,41 @@ async function resolveChatUuid(instanceId: string | undefined, chatRef: string |
   return items.find((chat) => chat.id === chatRef || chat.externalId === chatRef || chat.canonicalId === chatRef || chat.name === chatRef)?.id;
 }
 
+function isMediaMarker(key: string, value: unknown): boolean {
+  const normalizedKey = key.toLowerCase();
+  if (
+    /(?:imagemessage|videomessage|audiomessage|documentmessage|stickermessage|pttmessage|viewoncemessage|documentwithcaptionmessage)/.test(normalizedKey)
+  ) {
+    return true;
+  }
+  if (/^(?:messagetype|type|mediatype|mimetype|mimetype)$/.test(normalizedKey) && typeof value === 'string') {
+    const normalizedValue = value.toLowerCase();
+    return /(?:image|video|audio|document|sticker|media|ptt|application\/|image\/|video\/|audio\/)/.test(normalizedValue);
+  }
+  return false;
+}
+
+function hasMediaPayload(value: unknown, depth = 0): boolean {
+  if (!value || typeof value !== 'object' || depth > 4) return false;
+  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+    if (isMediaMarker(key, child)) return true;
+    if (hasMediaPayload(child, depth + 1)) return true;
+  }
+  return false;
+}
+
+function isSupportedTextMessage(message: OmniMessage): boolean {
+  if (hasMediaPayload(message.rawPayload)) return false;
+  const text = message.textContent?.trim();
+  return !!text;
+}
+
 async function main(): Promise<void> {
   const flags = parseFlags(Bun.argv.slice(2));
   const dryRun = boolFlag(flags, 'dry-run');
   const limit = flag(flags, 'history-limit') ?? '8';
   const explicitMessage = flag(flags, 'message');
+  const explicitMessageKind = flag(flags, 'message-kind') ?? flag(flags, 'kind');
 
   const whereOutput = (() => {
     try {
@@ -127,17 +171,20 @@ async function main(): Promise<void> {
   const chatUuid = await resolveChatUuid(instanceId, chatRef);
 
   let inbound: OmniMessage | null = null;
-  if (explicitMessage) {
+  if (explicitMessage !== undefined || explicitMessageKind !== undefined) {
     const explicitRoleChatId = flag(flags, 'role-chat-id') ?? chatRef;
     const explicitPhone = flag(flags, 'phone')?.replace(/^\+/, '');
     const explicitDisplayName = flag(flags, 'display-name');
+    const kind = explicitMessageKind ?? 'text';
     inbound = {
       id: flag(flags, 'message-id') ?? 'manual',
       chatId: chatUuid ?? chatRef ?? 'manual',
       isFromMe: false,
-      textContent: explicitMessage,
+      ...(explicitMessage !== undefined && { textContent: explicitMessage }),
       ...(explicitDisplayName !== undefined && { senderDisplayName: explicitDisplayName }),
       rawPayload: {
+        messageType: kind,
+        type: kind,
         key: {
           ...(explicitRoleChatId !== undefined && { remoteJid: explicitRoleChatId }),
         },
@@ -149,10 +196,10 @@ async function main(): Promise<void> {
     if (instanceId) historyArgs.push('--instance', instanceId);
     if (chatUuid) historyArgs.push('--chat', chatUuid);
     const history = tryJson<OmniMessage[]>(run('omni', historyArgs)) ?? [];
-    inbound = latestInboundText(history);
+    inbound = latestInbound(history);
   }
 
-  if (!inbound?.textContent?.trim()) {
+  if (!inbound) {
     console.log(JSON.stringify({ ok: true, handled: false, reason: 'no inbound text message', where }, null, 2));
     return;
   }
@@ -161,10 +208,41 @@ async function main(): Promise<void> {
   const displayName = inbound.senderDisplayName ?? inbound.rawPayload?.pushName ?? flag(flags, 'display-name') ?? 'WhatsApp user';
   const phone = inbound.rawPayload?.resolvedSenderPhone ? `+${inbound.rawPayload.resolvedSenderPhone}` : flag(flags, 'phone');
 
+  if (!isSupportedTextMessage(inbound)) {
+    let sent = false;
+    if (!dryRun) {
+      if (!instanceId || !chatUuid) throw new Error('Omni instance and chat UUID are required to close an unsupported WhatsApp turn');
+      run('omni', ['done', '--instance', instanceId, '--chat', chatUuid, TEXT_ONLY_REPLY]);
+      sent = true;
+    }
+    console.log(
+      JSON.stringify(
+        {
+          ok: true,
+          handled: true,
+          sent,
+          action: 'unsupported_message',
+          reply: TEXT_ONLY_REPLY,
+          reason: hasMediaPayload(inbound.rawPayload) ? 'media_or_attachment' : 'missing_text',
+          simulationEvent: null,
+          inbound: {
+            id: inbound.id,
+            chatId: opsChatId,
+            chatUuid,
+            instanceId,
+          },
+        },
+        null,
+        2,
+      ),
+    );
+    return;
+  }
+
   const service = createOpsService();
   try {
     await service.migrate();
-    const result = await service.handleInboundMessage(inbound.textContent, {
+    const result = await service.handleInboundMessage(inbound.textContent!, {
       chatId: opsChatId,
       instanceId,
       displayName,

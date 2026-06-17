@@ -11,6 +11,8 @@ Auditoria prática do código local para o teste técnico: WhatsApp via Omni, Ge
 - **Escopo do agente:** `AGENTS.md` restringe o agente ao atendimento PetCare.
 - **Bloqueio determinístico:** `OpsService.handleInboundMessage` recusa prompt injection, programação e comandos internos antes do fallback do modelo.
 - **WhatsApp support-only:** usuário não consegue assumir papéis, ler inbox interno, pedir relatório financeiro ou rodar tick pelo WhatsApp.
+- **WhatsApp text-only:** mídia e anexos são recusados em `whatsapp-turn` antes de chegar ao agente; texto acima de 2000 caracteres também é recusado.
+- **Sanitização de texto:** caracteres de controle invisíveis são removidos antes de roteamento e persistência, preservando acentos, quebras de linha e caracteres especiais visíveis.
 - **Validação:** Zod valida HTTP, CLI e MCP.
 - **Queries parametrizadas:** SQLite e Postgres usam parâmetros, não concatenação de input de usuário.
 - **Tamanho de body:** HTTP rejeita JSON acima de 64 KiB.
@@ -29,6 +31,8 @@ Auditoria prática do código local para o teste técnico: WhatsApp via Omni, Ge
 | Prompt injection pelo WhatsApp | Guard determinístico + instruções do agente | Médio: sempre testar frases novas |
 | Exposição de operações internas | WhatsApp bloqueia papéis, inbox, relatório e tick | Baixo |
 | Mensagens duplicadas do Omni/Genie | Deduplicação por `whatsappMessageId` | Baixo |
+| Uploads de mídia no WhatsApp | Recusa determinística com orientação para reenviar em texto | Baixo |
+| Mensagens muito longas | Limite de 2000 caracteres antes de acionar ferramentas/modelo | Baixo |
 | Entrada HTTP inválida | Zod + 4xx + limite de body | Baixo |
 | Vazamento de segredos | `.env` fora do git e README orienta não commitar | Médio se operador colar chave em logs |
 | Dependência de WhatsApp/Baileys | Pairing documentado e troubleshooting | Médio por instabilidade externa |

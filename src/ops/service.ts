@@ -719,6 +719,15 @@ const GENERAL_OFF_SCOPE_TOKENS = [
   'calcule',
 ];
 
+const MAX_WHATSAPP_TEXT_CHARS = 2000;
+
+function sanitizeInboundText(value: string): string {
+  return value
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .trim();
+}
+
 function isOutOfScopeRequest(normalized: string): boolean {
   if (hasAny(normalized, PROMPT_INJECTION_TOKENS)) return true;
   if (hasAny(normalized, ['hello world', 'ola mundo'])) return true;
@@ -1080,9 +1089,17 @@ function formatSupportOnlyReply(): string {
   ].join('\n');
 }
 
+function formatInvalidTextReply(): string {
+  return 'Não consegui ler texto útil nessa mensagem. Por enquanto, envie sua solicitação em texto simples.';
+}
+
+function formatTextTooLongReply(): string {
+  return `Sua mensagem ficou longa demais para este atendimento (${MAX_WHATSAPP_TEXT_CHARS} caracteres no máximo). Envie um resumo em texto com produto, animal ou motivo da consulta.`;
+}
+
 export interface OpsMessageReply {
   handled: boolean;
-  action: 'help' | 'out_of_scope' | 'support_only' | 'unknown';
+  action: 'help' | 'out_of_scope' | 'support_only' | 'invalid_text' | 'text_too_long' | 'unknown';
   reply: string;
   messages?: OpsRoleMessage[];
   simulationEvent?: OpsEvent;
@@ -1367,8 +1384,25 @@ export class OpsService {
   }
 
   async handleInboundMessage(message: string, context: RoleContext = contextFromEnv()): Promise<OpsMessageReply> {
-    const normalized = normalizeText(message);
-    const code = findActivationCode(message);
+    const cleanMessage = sanitizeInboundText(message);
+    if (!cleanMessage) {
+      return {
+        handled: true,
+        action: 'invalid_text',
+        reply: `[Assistente]\n${formatInvalidTextReply()}`,
+      };
+    }
+
+    if (cleanMessage.length > MAX_WHATSAPP_TEXT_CHARS) {
+      return {
+        handled: true,
+        action: 'text_too_long',
+        reply: `[Assistente]\n${formatTextTooLongReply()}`,
+      };
+    }
+
+    const normalized = normalizeText(cleanMessage);
+    const code = findActivationCode(cleanMessage);
 
     if (isOutOfScopeRequest(normalized)) {
       return {
@@ -1394,7 +1428,7 @@ export class OpsService {
       };
     }
 
-    const simulation = await this.recordWhatsAppInteraction(message, context);
+    const simulation = await this.recordWhatsAppInteraction(cleanMessage, context);
     return {
       handled: false,
       action: 'unknown',

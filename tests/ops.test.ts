@@ -276,6 +276,41 @@ describe('ops roles', () => {
     expect(store.messages).toHaveLength(0);
   });
 
+  test('rejects overly long WhatsApp text before recording simulation events', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store);
+
+    const reply = await service.handleInboundMessage('a'.repeat(2001), {
+      chatId: 'client@chat',
+      instanceId: 'inst',
+      displayName: 'Cliente',
+      messageId: 'wa-long-text',
+    });
+
+    expect(reply.handled).toBe(true);
+    expect(reply.action).toBe('text_too_long');
+    expect(reply.reply).toContain('2000 caracteres');
+    expect(store.events).toHaveLength(0);
+    expect(store.messages).toHaveLength(0);
+  });
+
+  test('sanitizes control characters while preserving special text input', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store);
+
+    const reply = await service.handleInboundMessage('vocês têm ração para gato?\u0000\n"<>&', {
+      chatId: 'client@chat',
+      instanceId: 'inst',
+      displayName: 'Cliente',
+      messageId: 'wa-special-text',
+    });
+
+    expect(reply.handled).toBe(false);
+    expect(reply.simulationEvent?.metadata.message).toBe('vocês têm ração para gato?\n"<>&');
+    expect(reply.simulationEvent?.metadata.message).not.toContain('\u0000');
+    expect(reply.simulationEvent?.metadata.source).toBe('whatsapp');
+  });
+
   test('turns WhatsApp retail follow-up time into a scheduled pickup with stable customer asset', async () => {
     const store = new MemoryOpsStore();
     const service = new OpsService(store);
