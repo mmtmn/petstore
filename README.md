@@ -24,6 +24,14 @@ Ele usa:
 - Mensagens do WhatsApp alteram a simulação: pedido de produto, retirada imediata/agendada, consulta, adoção etc.
 - Dashboard em `http://localhost:3000` mostra loja, funcionários, clientes, animais e eventos.
 
+## Estado Atual Da Entrega
+
+- **Local:** wizard, Postgres, daemon determinístico, API Go, API TypeScript e dashboard Next.js rodam juntos.
+- **WhatsApp:** Omni com Baileys recebe mensagens, Genie orquestra o agente `petcare-concierge` e o retorno volta pelo Omni.
+- **Ferramentas reais:** CLI, HTTP API, MCP, SQLite e Postgres consultam e alteram dados de domínio e simulação.
+- **Produção:** demo pública em droplet com Nginx, TLS, systemd, Omni, Genie e Postgres local.
+- **Qualidade:** testes automatizados, auditoria OSV/Trivy, hardening documentado e rate limit no backend.
+
 ## Arquitetura
 
 ![Arquitetura Pet Store WhatsApp Agent](docs/architecture.svg)
@@ -316,14 +324,20 @@ bun run petcare -- ops-whatsapp-interaction --message "vou buscar agora" --chat-
 - Auditoria local com OSV/Bun e Trivy: `bun run security:scan`
 - Auditoria estrita para HIGH/CRITICAL no Trivy: `bun run security:scan:strict`
 - Dependabot semanal configurado em `.github/dependabot.yml`
-- Mapa do código: [docs/codebase.md](docs/codebase.md)
-- Deep dive Genie/Omni: [docs/genie-omni-deep-dive.md](docs/genie-omni-deep-dive.md)
-- Operação em produção: [docs/production.md](docs/production.md)
-- Auditoria de segurança e riscos: [docs/security-audit.md](docs/security-audit.md)
-- Rate limiting do backend: [docs/rate-limiting.md](docs/rate-limiting.md)
-- Estratégia de testes: [docs/testing.md](docs/testing.md)
-- Decisões de arquitetura: [docs/architecture.md](docs/architecture.md)
-- Histórico de desenvolvimento e produção: [docs/development-history.md](docs/development-history.md)
+
+## Documentação De Apoio
+
+| Documento | Quando Ler |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | Fluxo completo, camadas, contrato WhatsApp, algoritmos e resiliência. |
+| [docs/genie-omni-deep-dive.md](docs/genie-omni-deep-dive.md) | Detalhes de Omni, Genie, NATS, Baileys, turnos e troubleshooting. |
+| [docs/codebase.md](docs/codebase.md) | Mapa de pastas e pontos de adaptação do código. |
+| [docs/testing.md](docs/testing.md) | Cobertura automatizada, testes manuais e lacunas conhecidas. |
+| [docs/security-audit.md](docs/security-audit.md) | Controles, riscos, scanners e resultado da auditoria local. |
+| [docs/rate-limiting.md](docs/rate-limiting.md) | Limites do backend, variáveis e comportamento de `429`. |
+| [docs/production.md](docs/production.md) | Runbook sanitizado da demo pública no droplet. |
+| [docs/development-history.md](docs/development-history.md) | Decisões, desafios e evolução até produção. |
+| [docs/literature-review.md](docs/literature-review.md) | Pesquisa que embasou o uso de RAG, ferramentas e agentes restritos. |
 
 ## Troubleshooting Rápido
 
@@ -354,3 +368,5 @@ Problemas comuns:
 - Visual 2D: `apps/sim-web/components/SimulationCanvas.tsx`
 - Persona do agente: `agents/petcare-concierge/AGENTS.md`
 - Diagrama da arquitetura: `docs/architecture.svg`
+
+Made with ❤️ by mmtmn

@@ -1,17 +1,16 @@
-# Literature Review
+# Revisão De Literatura
 
-This project was scoped after checking current agent/RAG/tool-use literature and the upstream Genie/Omni docs.
+Este projeto foi definido depois de revisar literatura recente sobre RAG, uso de ferramentas por LLMs, agentes com autonomia controlada e a documentação upstream de Genie/Omni.
 
-## Findings
+## Achados
 
-- **Ground answers in data.** The RAG survey by Gao et al. describes RAG as a way to incorporate external databases so answers can be more accurate, current, and domain-specific. This motivated a SQLite-backed product/adoption/vet layer instead of static prompt facts.
-- **Use tools for action, not just retrieval.** The tool-learning survey by Qu et al. frames tools as external interfaces that let LLMs acquire knowledge and execute actions. This project therefore includes mutating tools: appointment creation, product reservation, adoption lead creation, and staff notification.
-- **Constrain agent autonomy.** The 2026 Agentic RAG survey highlights planning, tool use, autonomy, explicit constraints, process-aware evaluation, and domain knowledge. This project keeps the agent constrained by deterministic service methods and tests.
-- **Domain-specific WhatsApp bots need specialized tools.** A 2025 paper on a RAG-based WhatsApp chatbot for animal certification uses domain-specific retrieval over specialized documents. The Pet Store version applies the same principle to pet-store operations.
-- **Current upstream contract.** Omni documents WhatsApp Baileys as stable, with instances, chats, providers, automations, API and NATS-backed events. Genie documents `/omni` as the canonical wiring flow: register a Genie agent directory, run `omni connect`, create/reuse the `nats-genie` provider, then verify the bridge with `genie serve status`.
-- **Local operational research.** The detailed project-specific write-up is in [genie-omni-deep-dive.md](genie-omni-deep-dive.md), based on the official README files, Genie `/omni` skill, Genie Omni bridge source, Omni SDK provider schema and Baileys docs.
+- **Respostas ancoradas em dados:** surveys de RAG descrevem bases externas como forma de tornar respostas mais corretas, atuais e específicas do domínio. Por isso o agente consulta SQLite/Postgres em vez de depender de fatos fixos no prompt.
+- **Ferramentas como ações reais:** literatura de tool learning trata ferramentas como interfaces externas para consultar dados e executar ações. O projeto expõe ações mutáveis: reserva de produto, criação de consulta, lead de adoção e notificação de equipe.
+- **Autonomia com restrições explícitas:** trabalhos de Agentic RAG reforçam planejamento, uso de ferramentas, avaliação por processo e limites de domínio. Aqui, o modelo passa por guardrails determinísticos antes de agir.
+- **Domínio especializado no WhatsApp:** pesquisas de chatbots WhatsApp com RAG em domínios específicos reforçam a utilidade de ferramentas e dados próprios. A versão Pet Store aplica isso a estoque, clínica, adoção e simulação operacional.
+- **Contrato upstream:** Omni fornece canal WhatsApp/Baileys, instâncias, chats, providers e eventos NATS. Genie registra o agente, mantém sessão e recebe turnos via bridge Omni/NATS.
 
-## Sources
+## Fontes
 
 - Gao et al., "Retrieval-Augmented Generation for Large Language Models: A Survey" (arXiv:2312.10997): https://arxiv.org/abs/2312.10997
 - Singh et al., "Agentic Retrieval-Augmented Generation: A Survey on Agentic RAG" (arXiv:2501.09136): https://arxiv.org/html/2501.09136v4
