@@ -205,12 +205,13 @@ Human/player actions are explicit controls:
 
 ```bash
 bun run petcare -- ops-action --role owner --action "aprovar entrega de medicamentos" --target-role delivery --message "prioridade alta"
-bun run petcare -- ops-whatsapp-interaction --message "tem racao para cachorro?" --chat-id 5511999999999@s.whatsapp.net --display-name Marina
+bun run petcare -- ops-whatsapp-interaction --message "tem ração para cachorro?" --chat-id 5511999999999@s.whatsapp.net --display-name Marina
+bun run petcare -- ops-whatsapp-interaction --message "passo aí às 15h" --chat-id 5511999999999@s.whatsapp.net --display-name Marina
 ```
 
 Those actions are saved as `player_action` events and can route messages to the involved roles.
 
-Natural WhatsApp turns also affect the simulation. When `./whatsapp-turn` cannot fully handle a message as a deterministic role command, it records the inbound text as a `player_action` with `source: whatsapp`, inferred actor/target roles, Omni chat metadata, and then returns `handled: false` so Codex can still answer the user naturally. The browser dashboard sees that manual event as the latest chain and temporarily diverts from the deterministic NPC cycle.
+Natural WhatsApp turns also affect the simulation. When `./whatsapp-turn` cannot fully handle a message as a deterministic role command, it records the inbound text as a `player_action` with `source: whatsapp`, inferred actor/target roles, Omni chat metadata, a stable `customerKey`/`spriteSeed`, and journey metadata such as `retail_order`, `vet_visit`, or `adoption`. Product orders can ask for pickup time; the next WhatsApp message with a time schedules the pickup, decrements inventory, and animates that same customer walking into the store. Vet requests and adoption screening use the same pattern.
 
 ## Browser Simulation
 
@@ -237,7 +238,7 @@ Open:
 http://localhost:3000
 ```
 
-The dashboard renders a 2D pixel-art cutaway of a single pet store building with outside road/dock, inside office, retail, clinic, adoption and stock areas, animated pets, a delivery truck, packages, and role-specific characters. It reads the same Postgres simulation state through the Go API, shows the internal day/time clock, closes the store at night, advances deterministic ticks automatically after the visible action chain finishes, and lets a user act as `owner`, `vet`, `clerk`, `delivery`, `pet_owner`, or `pet_adopter`.
+The dashboard renders a 2D pixel-art cutaway of a single pet store building with outside road/dock, inside office, retail, clinic, adoption and stock areas, animated pets, a delivery truck, packages, and role-specific characters. It reads the same Postgres simulation state through the Go API, shows the internal day/time clock, closes the store at night, advances deterministic ticks automatically after the visible action chain finishes, and lets a user act as `owner`, `vet`, `clerk`, `delivery`, `pet_owner`, or `pet_adopter`. Open-for-adoption animals stay visible in the adoption area day and night until an approved adoption event removes them.
 
 The simulation logic remains deterministic and server-side; the canvas animation is the live visualization layer. WhatsApp or dashboard player actions are persisted as `player_action` events and become part of the next visible action chain.
 
@@ -372,8 +373,8 @@ Examples the agent can run inside a turn:
 
 ```bash
 ./petcare-tool inventory-search --query "antipulgas" --species all
-./petcare-tool book-appointment --guardian-name "Ana" --phone "+5511999999999" --pet-name "Nina" --species dog --reason "vomitando" --preferred-window "hoje a tarde"
-./petcare-tool adoption-lead --pet-id pet-luna --guardian-name "Ana" --phone "+5511999999999" --housing "apartamento" --experience "ja teve cachorro"
+./petcare-tool book-appointment --guardian-name "Ana" --phone "+5511999999999" --pet-name "Nina" --species dog --reason "vomitando" --preferred-window "hoje à tarde"
+./petcare-tool adoption-lead --pet-id pet-luna --guardian-name "Ana" --phone "+5511999999999" --housing "apartamento" --experience "já teve cachorro"
 ./petcare-tool reserve --customer-name "Ana" --phone "+5511999999999" --item prod-cat-litter:2
 ./petcare-tool role-start --role owner
 ./petcare-tool role-claim --code OWN-ABC123
@@ -383,7 +384,7 @@ Examples the agent can run inside a turn:
 ./petcare-tool ops-adjustment --amount-cents 9500000 --summary "Aporte inicial do owner"
 ```
 
-In an Omni turn, the agent first runs `./whatsapp-turn`. If that helper returns `handled: true`, the turn is already closed. If it returns `handled: false`, the helper has already inserted the WhatsApp input into the simulation when it returns `simulationEvent`; the agent then uses the domain tools and sends one final answer with `omni done "..."`.
+In an Omni turn, the agent first runs `./whatsapp-turn`. If that helper returns `handled: true`, the turn is already closed. If it returns `handled: false`, the helper has already inserted the WhatsApp input into the simulation when it returns `simulationEvent`; the agent then reads `simulationEvent.metadata.pendingQuestion`, `scheduledTime`, `productId`, `quantity`, and `customerKey`, uses the domain tools, and sends one final answer with `omni done "..."`.
 
 ## Adaptation Notes
 

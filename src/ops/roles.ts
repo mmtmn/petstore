@@ -4,8 +4,11 @@ const ROLE_ALIASES: Record<string, OpsRole> = {
   dono: 'owner',
   owner: 'owner',
   proprietario: 'owner',
+  proprietário: 'owner',
   veterinario: 'vet',
+  veterinário: 'vet',
   veterinaria: 'vet',
+  veterinária: 'vet',
   vet: 'vet',
   clerk: 'clerk',
   caixa: 'clerk',
@@ -22,7 +25,12 @@ const ROLE_ALIASES: Record<string, OpsRole> = {
 };
 
 export function parseOpsRole(value: string | undefined): OpsRole {
-  const normalized = (value ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const normalized = (value ?? '')
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
   const role = ROLE_ALIASES[normalized];
   if (role) return role;
   throw new Error(`Invalid role "${value}". Valid roles: ${OPS_ROLES.join(', ')}`);
@@ -33,7 +41,7 @@ export function roleLabel(role: OpsRole): string {
     case 'owner':
       return 'owner';
     case 'vet':
-      return 'veterinario';
+      return 'veterinário';
     case 'clerk':
       return 'atendente/caixa';
     case 'delivery':

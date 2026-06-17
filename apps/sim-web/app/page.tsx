@@ -90,6 +90,13 @@ function roleLabel(role: Role): string {
   return labels[role];
 }
 
+function statusLabel(status: string): string {
+  if (status === 'pending') return 'na fila';
+  if (status === 'sent') return 'enviada';
+  if (status === 'read') return 'lida';
+  return status;
+}
+
 function eventGroup(event: EventItem): string {
   const group = event.metadata.group;
   return typeof group === 'string' ? group.replace('_', '/') : 'manual';
@@ -148,7 +155,7 @@ export default function Home() {
       post('/api/action', {
         role: selectedRole,
         actorName: roleLabel(selectedRole),
-        action: message || 'interagir com a simulacao',
+        action: message || 'interagir com a simulação',
         targetRole,
         message,
       }),
@@ -175,11 +182,7 @@ export default function Home() {
     <main className="shell">
       <section className="topbar">
         <div>
-          <p className="eyebrow">PetCare deterministic ops</p>
-          <h1>Simulacao viva da loja</h1>
-        </div>
-        <div className="actions">
-          <span className="loop-indicator">Auto loop deterministico</span>
+          <h1>Simulação viva da loja</h1>
         </div>
       </section>
 
@@ -189,7 +192,6 @@ export default function Home() {
         <div className="stage" aria-label="PetCare simulation map">
           <SimulationCanvas state={state} onCycleComplete={autoAdvance} />
           <div className="stage-hud">
-            <span>{state?.actors.length ?? 0} papeis ativos</span>
             <span>{state ? `Dia ${state.clock.day} ${state.clock.label} ${state.clock.storeOpen ? 'aberto' : 'fechado'}` : 'sincronizando'}</span>
           </div>
         </div>
@@ -203,7 +205,6 @@ export default function Home() {
           </div>
 
           <form className="panel control" onSubmit={submitAction}>
-            <p className="eyebrow">Entrar no jogo</p>
             <div className="roles">
               {roles.map((role) => (
                 <button
@@ -240,7 +241,7 @@ export default function Home() {
 
       <section className="columns">
         <div className="panel">
-          <p className="eyebrow">Interacoes</p>
+          <p className="eyebrow">Interações</p>
           <div className="feed">
             {(state?.events ?? []).slice(0, 12).map((event) => (
               <article key={event.id}>
@@ -258,13 +259,13 @@ export default function Home() {
               <article key={item.id}>
                 <span>{roleLabel(item.role)}</span>
                 <strong>{item.title}</strong>
-                <small>{item.status}</small>
+                <small>{statusLabel(item.status)}</small>
               </article>
             ))}
           </div>
         </div>
         <div className="panel">
-          <p className="eyebrow">Inventario</p>
+          <p className="eyebrow">Inventário</p>
           <div className="inventory">
             {(state?.inventory ?? []).map((item) => (
               <div key={item.id}>

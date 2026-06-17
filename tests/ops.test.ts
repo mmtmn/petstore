@@ -247,10 +247,40 @@ describe('ops roles', () => {
     expect(reply.simulationEvent?.actorRole).toBe('pet_owner');
     expect(reply.simulationEvent?.metadata.source).toBe('whatsapp');
     expect(reply.simulationEvent?.metadata.targetRole).toBe('clerk');
+    expect(reply.simulationEvent?.metadata.group).toBe('retail_inventory');
+    expect(reply.simulationEvent?.metadata.pendingQuestion).toBe('pickup_time');
     expect(reply.simulationEvent?.metadata.whatsappMessageId).toBe('wa-msg-1');
     expect(reply.messages?.map((message) => message.role).sort()).toEqual([]);
     expect(duplicate.simulationEvent?.id).toBe(reply.simulationEvent?.id);
     expect(store.events.filter((event) => event.metadata.whatsappMessageId === 'wa-msg-1')).toHaveLength(1);
+  });
+
+  test('turns WhatsApp retail follow-up time into a scheduled pickup with stable customer asset', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store);
+    const context = { chatId: 'client@chat', instanceId: 'inst', displayName: 'Bruno', phone: '+55 19 99473-0087' };
+
+    const order = await service.handleInboundMessage('quero reservar 2 sacos de areia para gato', {
+      ...context,
+      messageId: 'wa-order-1',
+    });
+    const pickup = await service.handleInboundMessage('passo aí às 15h', {
+      ...context,
+      messageId: 'wa-order-2',
+    });
+
+    expect(order.handled).toBe(false);
+    expect(order.simulationEvent?.metadata.pendingQuestion).toBe('pickup_time');
+    expect(order.simulationEvent?.metadata.productId).toBe('prod-cat-litter');
+    expect(order.simulationEvent?.metadata.species).toBe('cat');
+    expect(order.simulationEvent?.metadata.quantity).toBe(2);
+    expect(pickup.simulationEvent?.metadata.routeReason).toBe('retail_pickup_scheduled');
+    expect(pickup.simulationEvent?.metadata.scheduledTime).toBe('15:00');
+    expect(pickup.simulationEvent?.metadata.continuedFromEventId).toBe(order.simulationEvent?.id);
+    expect(pickup.simulationEvent?.metadata.stockDelta).toBe(-2);
+    expect(pickup.simulationEvent?.amountCents).toBe(9980);
+    expect(pickup.simulationEvent?.metadata.customerKey).toBe(order.simulationEvent?.metadata.customerKey);
+    expect(pickup.simulationEvent?.metadata.spriteSeed).toBe(order.simulationEvent?.metadata.spriteSeed);
   });
 
   test('routes natural WhatsApp veterinary messages to the vet in the simulation', async () => {
@@ -333,7 +363,7 @@ describe('ops roles', () => {
 
     const inbox = await service.handleInboundMessage('inbox', context);
 
-    expect(inbox.reply).toContain('Mostrei 6 de 8 pendencias');
+    expect(inbox.reply).toContain('Mostrei 6 de 8 pendências');
     expect(inbox.reply).not.toContain('Pendencia 7');
     expect(store.messages.every((message) => message.status === 'read')).toBe(true);
   });

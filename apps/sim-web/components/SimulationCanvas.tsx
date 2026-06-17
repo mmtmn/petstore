@@ -130,7 +130,9 @@ const groupOrder: Record<EventGroup, number> = {
   manual: 5,
 };
 
-const roleColors: Record<Role, { shirt: string; pants: string; hair: string; accent: string }> = {
+type ActorPalette = { shirt: string; pants: string; hair: string; accent: string };
+
+const roleColors: Record<Role, ActorPalette> = {
   owner: { shirt: '#dcae38', pants: '#35475f', hair: '#3b2b22', accent: '#fffdfa' },
   vet: { shirt: '#f6f7f5', pants: '#4f6f8f', hair: '#242936', accent: '#74b9d8' },
   clerk: { shirt: '#62b8aa', pants: '#414b60', hair: '#9f6b29', accent: '#f2c057' },
@@ -138,6 +140,20 @@ const roleColors: Record<Role, { shirt: string; pants: string; hair: string; acc
   pet_owner: { shirt: '#df7c47', pants: '#4a3d57', hair: '#c88d35', accent: '#78b6cf' },
   pet_adopter: { shirt: '#9c6ac0', pants: '#364a62', hair: '#1f2430', accent: '#f0d36a' },
 };
+
+const customerPalettes: ActorPalette[] = [
+  { shirt: '#df7c47', pants: '#4a3d57', hair: '#c88d35', accent: '#78b6cf' },
+  { shirt: '#6dc0d5', pants: '#3b4964', hair: '#2f2823', accent: '#f2c057' },
+  { shirt: '#7eb489', pants: '#4a3d57', hair: '#6b4329', accent: '#fffdfa' },
+  { shirt: '#d46d8f', pants: '#35475f', hair: '#1f2430', accent: '#f6d79c' },
+  { shirt: '#b48a4d', pants: '#414b60', hair: '#9f6b29', accent: '#8ecae6' },
+];
+
+const adoptablePets: Array<{ name: string; kind: PetKind; point: Point }> = [
+  { name: 'Luna', kind: 'cat', point: { x: 776, y: 252 } },
+  { name: 'Bento', kind: 'dog', point: { x: 820, y: 258 } },
+  { name: 'Milo', kind: 'cat', point: { x: 804, y: 220 } },
+];
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
@@ -187,7 +203,7 @@ function eventTickId(event: EventItem): string | null {
 function eventTickLabel(event: EventItem): string {
   const tickNumber = event.metadata.tickNumber;
   if (typeof tickNumber === 'number') return `tick ${tickNumber}`;
-  return event.kind === 'player_action' ? 'acao humana' : 'evento manual';
+  return event.kind === 'player_action' ? 'ação humana' : 'evento manual';
 }
 
 function eventActorRole(event: EventItem): Role | undefined {
@@ -215,34 +231,46 @@ function actorLabel(actor: Actor, step: ActionStep | null): string {
   return roleLabels[actor.role];
 }
 
+function actorPalette(actor: Actor, event: EventItem | undefined): ActorPalette {
+  if (actor.role !== 'pet_owner' && actor.role !== 'pet_adopter') return roleColors[actor.role];
+  const seed = metadataText(event, 'spriteSeed') ?? metadataText(event, 'customerKey') ?? metadataText(event, 'clientName') ?? actor.id;
+  return customerPalettes[hashString(seed) % customerPalettes.length]!;
+}
+
 function chainTitle(event: EventItem): string {
+  if (event.metadata.source === 'whatsapp') {
+    if (event.metadata.journey === 'retail_order') return event.metadata.scheduledTime ? 'WhatsApp: retirada agendada' : 'WhatsApp: pedido de produto';
+    if (event.metadata.journey === 'vet_visit') return event.metadata.scheduledTime ? 'WhatsApp: consulta agendada' : 'WhatsApp: pedido veterinário';
+    if (event.metadata.journey === 'adoption') return 'WhatsApp: triagem de adoção';
+    return 'WhatsApp interagiu com a loja';
+  }
   switch (eventGroup(event)) {
     case 'schedule':
       if (event.kind === 'owner_arrival') return 'Owner abre a loja';
       if (event.kind === 'staff_arrival') return 'Equipe chega';
       if (event.kind === 'store_closing') return 'Fechamento';
-      if (event.kind === 'owner_departure') return 'Owner sai por ultimo';
+      if (event.kind === 'owner_departure') return 'Owner sai por último';
       if (event.kind === 'store_closed') return 'Loja fechada';
       return 'Loja aberta';
     case 'delivery_ops':
-      if (event.kind === 'owner_reorder') return 'Owner autoriza reposicao';
+      if (event.kind === 'owner_reorder') return 'Owner autoriza reposição';
       if (event.kind === 'delivery_restock') return 'Entrega de estoque';
       if (event.kind === 'staff_schedule_risk') return 'Owner ajusta escala';
       if (event.kind === 'delivery_late') return 'Entrega atrasada';
       return 'Entrega no estoque';
     case 'retail_inventory':
-      if (event.kind === 'inventory_shrinkage') return 'Conferencia de estoque';
+      if (event.kind === 'inventory_shrinkage') return 'Conferência de estoque';
       return 'Compra no caixa';
     case 'clinic':
-      if (event.kind === 'vet_surgery') return 'Procedimento veterinario';
-      return 'Consulta veterinaria';
+      if (event.kind === 'vet_surgery') return 'Procedimento veterinário';
+      return 'Consulta veterinária';
     case 'adoption':
-      if (event.kind === 'adoption_approved') return 'Adocao aprovada';
-      if (event.kind === 'adopter_rejected') return 'Adocao pausada';
-      return 'Triagem de adocao';
+      if (event.kind === 'adoption_approved') return 'Adoção aprovada';
+      if (event.kind === 'adopter_rejected') return 'Adoção pausada';
+      return 'Triagem de adoção';
     case 'manual':
       if (event.metadata.source === 'whatsapp') return 'WhatsApp interagiu com a loja';
-      return 'Interacao humana';
+      return 'Interação humana';
   }
 }
 
@@ -423,7 +451,7 @@ function drawMap(context: CanvasRenderingContext2D, now: number, clock: SimClock
   drawRoom(context, 190, 96, 190, 132, '#d47754', 'Escritorio');
   drawRoom(context, 190, 244, 250, 164, '#dfad45', 'Loja / caixa');
   drawRoom(context, 456, 96, 210, 205, '#6c9dcc', 'Clinica');
-  drawRoom(context, 680, 96, 160, 205, '#9c77bd', 'Adocao');
+  drawRoom(context, 680, 96, 160, 205, '#9c77bd', 'Adoção');
   drawRoom(context, 456, 316, 384, 92, '#b7a56e', 'Estoque');
 
   drawPixelRect(context, 118, 356, 96, 70, '#b8ad75');
@@ -683,6 +711,27 @@ function drawPet(context: CanvasRenderingContext2D, kind: PetKind, point: Point,
   }
 }
 
+function adoptedPetNames(state: SimState | null): Set<string> {
+  const adopted = new Set<string>();
+  for (const event of state?.events ?? []) {
+    if (event.kind !== 'adoption_approved' && event.metadata.journey !== 'adoption') continue;
+    const approved = event.metadata.approved;
+    if (approved === 0 || approved === false) continue;
+    const petName = metadataText(event, 'petName');
+    if (petName) adopted.add(petName);
+  }
+  return adopted;
+}
+
+function drawAdoptionPets(context: CanvasRenderingContext2D, state: SimState | null, now: number, activeStep: ActionStep | null): void {
+  const adopted = adoptedPetNames(state);
+  const activePetName = metadataText(activeStep?.event, 'petName');
+  for (const pet of adoptablePets) {
+    if (adopted.has(pet.name) || activePetName === pet.name) continue;
+    drawPet(context, pet.kind, pet.point, now, 0.82, pet.name);
+  }
+}
+
 function drawPackage(context: CanvasRenderingContext2D, x: number, y: number): void {
   drawPixelRect(context, x - 12, y - 12, 24, 22, '#d68b3d', '#202733', 3);
   context.strokeStyle = '#9a5b2c';
@@ -707,8 +756,9 @@ function drawActor(
   now: number,
   carryingPackage: boolean,
   label: string,
+  event?: EventItem,
 ): void {
-  const colors = roleColors[actor.role];
+  const colors = actorPalette(actor, event);
   const x = Math.round(runtime.x);
   const y = Math.round(runtime.y);
   const face = direction(runtime);
@@ -802,7 +852,7 @@ function drawActor(
 }
 
 function drawNarration(context: CanvasRenderingContext2D, chain: ActionChain, step: ActionStep | null, progress: number, clock: SimClock | null): void {
-  const title = step ? step.title : 'Aguardando simulacao';
+  const title = step ? step.title : 'Aguardando simulação';
   const summary = step ? step.summary : 'O simulador carrega os eventos persistidos no Postgres.';
   const barWidth = 360;
   context.fillStyle = '#fffdfa';
@@ -868,6 +918,7 @@ function drawScene(
 ): { done: boolean } {
   const active = currentStep(chain, chainElapsed);
   drawMap(context, now, state?.clock ?? null);
+  drawAdoptionPets(context, state, now, active.step);
 
   const deliveryDriving = active.step?.kind === 'delivery_restock' && (active.progress < 0.35 || active.progress > 0.88);
   if (active.step?.kind === 'delivery_restock') {
@@ -921,7 +972,7 @@ function drawScene(
       if (!actorVisible(actor, active.step)) return;
       if (actor.role === 'delivery' && deliveryDriving) return;
       const carryingPackage = active.step?.kind === 'delivery_restock' && actor.role === 'delivery' && active.progress > 0.55 && active.progress < 0.78;
-      drawActor(context, actor, runtime, now, carryingPackage, actorLabel(actor, active.step));
+      drawActor(context, actor, runtime, now, carryingPackage, actorLabel(actor, active.step), active.step?.event);
     });
 
   const chainProgress = chain.totalMs > 0 ? clamp(chainElapsed / chain.totalMs, 0, 1) : 0;

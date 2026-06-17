@@ -85,6 +85,7 @@ type inventoryItem struct {
 	Name     string `json:"name"`
 	StockQty int    `json:"stockQty"`
 	Price    int    `json:"priceCents"`
+	MaxQty   int    `json:"-"`
 }
 
 type simClock struct {
@@ -488,12 +489,12 @@ func clockFromEvents(events []opsEvent) simClock {
 
 func inventory(events []opsEvent) []inventoryItem {
 	stock := map[string]inventoryItem{
-		"prod-rabbit-hay":              {ID: "prod-rabbit-hay", Name: "Feno premium", StockQty: 42, Price: 3490},
-		"prod-flea-combo":              {ID: "prod-flea-combo", Name: "Combo antipulgas", StockQty: 48, Price: 7990},
-		"prod-dog-food-sensitive":      {ID: "prod-dog-food-sensitive", Name: "Racao sensivel 10kg", StockQty: 72, Price: 18990},
-		"prod-cat-litter":              {ID: "prod-cat-litter", Name: "Areia biodegradavel", StockQty: 120, Price: 4990},
-		"prod-medication-post-consult": {ID: "prod-medication-post-consult", Name: "Medicacao pos-consulta", StockQty: 40, Price: 12990},
-		"prod-toy-rope":                {ID: "prod-toy-rope", Name: "Brinquedo corda reforcada", StockQty: 64, Price: 3990},
+		"prod-rabbit-hay":              {ID: "prod-rabbit-hay", Name: "Feno premium", StockQty: 42, Price: 3490, MaxQty: 56},
+		"prod-flea-combo":              {ID: "prod-flea-combo", Name: "Combo antipulgas", StockQty: 48, Price: 7990, MaxQty: 64},
+		"prod-dog-food-sensitive":      {ID: "prod-dog-food-sensitive", Name: "Ração sensível 10kg", StockQty: 72, Price: 18990, MaxQty: 96},
+		"prod-cat-litter":              {ID: "prod-cat-litter", Name: "Areia biodegradável 4kg", StockQty: 36, Price: 4990, MaxQty: 48},
+		"prod-medication-post-consult": {ID: "prod-medication-post-consult", Name: "Medicação pós-consulta", StockQty: 40, Price: 12990, MaxQty: 56},
+		"prod-toy-rope":                {ID: "prod-toy-rope", Name: "Brinquedo corda reforçada", StockQty: 64, Price: 3990, MaxQty: 88},
 	}
 	for _, event := range events {
 		key, ok := event.Metadata["productId"].(string)
@@ -512,7 +513,7 @@ func inventory(events []opsEvent) []inventoryItem {
 			continue
 		}
 		item := stock[key]
-		item.StockQty += delta
+		item.StockQty = clampInt(item.StockQty+delta, 0, item.MaxQty)
 		stock[key] = item
 	}
 	return []inventoryItem{
@@ -523,6 +524,16 @@ func inventory(events []opsEvent) []inventoryItem {
 		stock["prod-toy-rope"],
 		stock["prod-rabbit-hay"],
 	}
+}
+
+func clampInt(value, min, max int) int {
+	if value < min {
+		return min
+	}
+	if value > max {
+		return max
+	}
+	return value
 }
 
 func productKey(stock map[string]inventoryItem, product string) string {

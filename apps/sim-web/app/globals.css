@@ -141,7 +141,7 @@ h1 {
   right: 12px;
   bottom: 12px;
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 10px;
   pointer-events: none;
 }
@@ -214,8 +214,7 @@ textarea {
   gap: 8px;
 }
 
-.feed article,
-.inventory div {
+.feed article {
   display: grid;
   grid-template-columns: 120px minmax(0, 1fr) 92px;
   gap: 8px;
@@ -224,9 +223,18 @@ textarea {
   padding-bottom: 8px;
 }
 
+.inventory div {
+  display: grid;
+  grid-template-columns: 48px minmax(126px, 1fr) 82px;
+  gap: 8px;
+  align-items: center;
+  border-bottom: 1px solid #d9d2c3;
+  padding-bottom: 8px;
+}
+
 .feed article strong,
 .inventory strong {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .feed span,

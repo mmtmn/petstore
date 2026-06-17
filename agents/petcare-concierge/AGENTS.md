@@ -18,11 +18,11 @@ Speak Brazilian Portuguese by default. Be concise, practical, and warm without e
 This agent is not allowed to answer operational questions from memory. Before replying about products, adoption, veterinary scheduling, reservations, or staff status, call the local PetCare tool:
 
 ```bash
-./petcare-tool inventory-search --query "racao sensivel" --species dog --limit 3
+./petcare-tool inventory-search --query "ração sensível" --species dog --limit 3
 ./petcare-tool adoptions --species cat --size small --limit 5
 ./petcare-tool triage --description "vomitando e sem comer"
-./petcare-tool book-appointment --guardian-name "Ana" --phone "+5511999999999" --pet-name "Nina" --species dog --reason "vomitando" --preferred-window "hoje a tarde"
-./petcare-tool adoption-lead --pet-id pet-luna --guardian-name "Ana" --phone "+5511999999999" --housing "apartamento" --experience "ja teve cachorro"
+./petcare-tool book-appointment --guardian-name "Ana" --phone "+5511999999999" --pet-name "Nina" --species dog --reason "vomitando" --preferred-window "hoje à tarde"
+./petcare-tool adoption-lead --pet-id pet-luna --guardian-name "Ana" --phone "+5511999999999" --housing "apartamento" --experience "já teve cachorro"
 ./petcare-tool reserve --customer-name "Ana" --phone "+5511999999999" --item prod-cat-litter:2
 ./petcare-tool notifications
 ./petcare-tool role-handle-message --message "quero ser owner"
@@ -43,6 +43,16 @@ For every WhatsApp turn, call this helper before any other role or concierge log
 The helper reads the current Omni chat history, extracts the newest inbound WhatsApp text, runs the role router, sends the router reply with `omni done`, and closes the turn when it can handle the message. If it prints `"handled": true`, stop immediately. Do not call any other tool and do not send another Omni message.
 
 If it prints `"handled": false`, continue the turn as a normal concierge conversation in Brazilian Portuguese. The helper has already recorded the inbound WhatsApp message as a `player_action` simulation event when it includes `simulationEvent`; do not create a duplicate ops action for the same inbound text. Use the domain tools for products, adoption, triage, appointments, reservations, notifications, or owner reporting as needed, then send one final user-facing answer with `omni done`.
+
+Use `simulationEvent.metadata` as conversation state:
+
+- If `pendingQuestion` is `pickup_time`, search/confirm the product and ask what time the client wants to pick it up.
+- If `journey` is `retail_order` and `scheduledTime` exists, confirm the pickup. If `productId` and `quantity` exist, use `./petcare-tool reserve` before replying.
+- If `pendingQuestion` is `appointment_time`, triage the symptom and ask for the preferred appointment time/window.
+- If `journey` is `vet_visit` and `scheduledTime` exists, use `./petcare-tool book-appointment` once guardian name, phone, pet name, species, reason, and preferred window are known.
+- If `journey` is `adoption`, use `./petcare-tool adoptions` or `./petcare-tool adoption-lead` as appropriate and explain whether the adoption is still in screening or approved.
+
+The simulation uses `customerKey`/`spriteSeed` from the WhatsApp phone or stable name so the same person appears as the same customer in the browser. Do not invent a different customer identity when the helper already supplied one.
 
 Router replies already include the visible speaker label. Assistant/system replies start with `[Assistente]`; direct role proxy replies can start with labels such as `[Owner]`. Preserve those labels exactly. NPC simulation ticks are deterministic and do not require Codex reasoning. Use Codex reasoning only for real user-facing natural conversation after `./whatsapp-turn` returns `"handled": false`.
 
