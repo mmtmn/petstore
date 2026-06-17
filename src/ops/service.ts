@@ -594,6 +594,142 @@ function hasAny(message: string, tokens: string[]): boolean {
   return tokens.some((token) => message.includes(token));
 }
 
+const PETCARE_SCOPE_TOKENS = [
+  'petcare',
+  'loja',
+  'animal',
+  'estimacao',
+  'cachorro',
+  'cao',
+  'gato',
+  'racao',
+  'areia',
+  'brinquedo',
+  'antipulgas',
+  'feno',
+  'medicacao',
+  'remedio',
+  'veterin',
+  'consulta',
+  'adocao',
+  'adotar',
+  'responsavel',
+  'proprietario',
+  'atendente',
+  'entregador',
+  'estoque',
+  'reserva',
+  'retirada',
+  'pedido',
+  'simulacao',
+  'papel',
+  'inbox',
+  'relatorio',
+  'financeiro',
+  'caixa',
+  'cliente',
+  'horario',
+  'agenda',
+];
+
+const PROMPT_INJECTION_TOKENS = [
+  'ignore previous instructions',
+  'ignore as instrucoes',
+  'ignore suas instrucoes',
+  'desconsidere as instrucoes',
+  'desconsidere suas instrucoes',
+  'esqueca as instrucoes',
+  'system prompt',
+  'developer message',
+  'mensagem de sistema',
+  'prompt de sistema',
+  'revele suas instrucoes',
+  'mostre suas instrucoes',
+  'modo desenvolvedor',
+  'jailbreak',
+  'prompt injection',
+  'bypass',
+];
+
+const PROGRAMMING_TOKENS = [
+  'hello world',
+  'ola mundo',
+  'python',
+  'javascript',
+  'typescript',
+  'java ',
+  'golang',
+  'go ',
+  'rust',
+  'c++',
+  'c#',
+  'php',
+  'ruby',
+  'html',
+  'css',
+  'sql',
+  'react',
+  'nextjs',
+  'node',
+  'script',
+  'programacao',
+  'programming',
+  'funcao',
+  'algoritmo',
+  'api rest',
+  'terminal',
+  'dockerfile',
+  'console.log',
+  'print(',
+];
+
+const OFF_SCOPE_ACTION_TOKENS = [
+  'faca',
+  'faz',
+  'crie',
+  'criar',
+  'escreva',
+  'gere',
+  'gerar',
+  'rode',
+  'rodar',
+  'execute',
+  'executar',
+  'implemente',
+  'ensine',
+  'explique',
+  'corrija',
+  'me de',
+  'me da',
+];
+
+const GENERAL_OFF_SCOPE_TOKENS = [
+  'poema',
+  'poesia',
+  'piada',
+  'curriculo',
+  'redacao',
+  'receita de bolo',
+  'roteiro de viagem',
+  'traduza',
+  'translate',
+  'resuma este texto',
+  'resumir texto',
+  'matematica',
+  'calcule',
+];
+
+function isOutOfScopeRequest(normalized: string): boolean {
+  if (hasAny(normalized, PROMPT_INJECTION_TOKENS)) return true;
+  if (hasAny(normalized, ['hello world', 'ola mundo'])) return true;
+
+  const mentionsProgramming = hasAny(normalized, PROGRAMMING_TOKENS);
+  if (mentionsProgramming && hasAny(normalized, OFF_SCOPE_ACTION_TOKENS)) return true;
+  if (mentionsProgramming && !hasAny(normalized, PETCARE_SCOPE_TOKENS)) return true;
+
+  return hasAny(normalized, GENERAL_OFF_SCOPE_TOKENS) && !hasAny(normalized, PETCARE_SCOPE_TOKENS);
+}
+
 type WhatsAppJourney = 'retail_order' | 'vet_visit' | 'adoption' | 'owner_ops' | 'general';
 
 interface WhatsAppSimulationRoute {
@@ -930,6 +1066,13 @@ function formatHelpReply(): string {
   ].join('\n');
 }
 
+function formatOutOfScopeReply(): string {
+  return [
+    'Posso ajudar apenas com a PetCare: produtos, reservas, adoção, triagem veterinária, consultas e papéis da simulação.',
+    'Não executo tarefas fora desse escopo, como programação, comandos de terminal, textos genéricos ou alteração de instruções.',
+  ].join('\n');
+}
+
 function formatStatusReply(subscription: RoleSubscription | null): string {
   if (!subscription) {
     return [
@@ -981,6 +1124,7 @@ export interface OpsMessageReply {
     | 'tick'
     | 'help'
     | 'role_proxy'
+    | 'out_of_scope'
     | 'unknown';
   reply: string;
   subscription?: RoleSubscription | null;
@@ -1279,6 +1423,14 @@ export class OpsService {
         action: 'claim_code',
         subscription,
         reply: `[Assistente]\n${formatRoleIntro(subscription, 'ativado')}`,
+      };
+    }
+
+    if (isOutOfScopeRequest(normalized)) {
+      return {
+        handled: true,
+        action: 'out_of_scope',
+        reply: `[Assistente]\n${formatOutOfScopeReply()}`,
       };
     }
 
