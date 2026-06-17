@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { SimulationCanvas } from '../components/SimulationCanvas';
 
 type Role = 'owner' | 'vet' | 'clerk' | 'delivery' | 'pet_owner' | 'pet_adopter';
+type Theme = 'light' | 'dark';
 
 interface NullableString {
   String: string;
@@ -161,13 +162,17 @@ function messageBody(body: string): string {
   return body.replace(/^\[[^\]]+\]\s*/, '').trim();
 }
 
+function roleFromMetadata(value: unknown): Role | null {
+  return roles.includes(value as Role) ? (value as Role) : null;
+}
+
 function roleFromEvent(event: EventItem): Role | null {
   const role = event.actorRole?.Valid ? event.actorRole.String : null;
   return roles.includes(role as Role) ? (role as Role) : null;
 }
 
 function eventMatchesRole(event: EventItem, role: Role): boolean {
-  return roleFromEvent(event) === role || event.metadata.targetRole === role;
+  return roleFromEvent(event) === role || roleFromMetadata(event.metadata.targetRole) === role || taskRolesForEvent(event).includes(role);
 }
 
 function eventGroup(event: EventItem): string {
@@ -211,6 +216,94 @@ function eventTime(value: string): string {
   return new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date(value));
 }
 
+function taskRolesForEvent(event: EventItem): Role[] {
+  const group = event.metadata.group;
+  if (group === 'retail_inventory') return ['clerk', 'owner'];
+  if (group === 'clinic') return ['vet', 'clerk'];
+  if (group === 'adoption') return ['vet', 'pet_adopter'];
+  if (group === 'delivery_ops') return event.kind === 'delivery_restock' ? ['delivery', 'clerk'] : ['owner', 'clerk'];
+  if (group === 'manual') return [roleFromMetadata(event.metadata.targetRole) ?? roleFromEvent(event) ?? 'owner'];
+  if (event.kind === 'staff_arrival') return ['owner', 'vet', 'clerk'];
+  return [roleFromEvent(event) ?? 'owner'];
+}
+
+function metadataText(event: EventItem, key: string): string | null {
+  const value = event.metadata[key];
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function metadataNumber(event: EventItem, key: string): number | null {
+  const value = event.metadata[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function taskTitleForEvent(event: EventItem, role: Role): string {
+  const product = metadataText(event, 'product');
+  const petName = metadataText(event, 'petName');
+  const clientName = metadataText(event, 'clientName');
+
+  if (event.metadata.group === 'retail_inventory') {
+    if (role === 'clerk') return product ? `Registrar venda de ${product}` : 'Registrar venda no caixa';
+    return 'Acompanhar receita e estoque';
+  }
+  if (event.metadata.group === 'clinic') {
+    if (role === 'vet') return petName ? `Atender ${petName}` : 'Atendimento clínico';
+    return 'Separar medicação prescrita';
+  }
+  if (event.metadata.group === 'adoption') {
+    if (role === 'vet') return petName ? `Avaliar adoção de ${petName}` : 'Avaliação de adoção';
+    return clientName ? `Retorno para ${clientName}` : 'Retorno de adoção';
+  }
+  if (event.metadata.group === 'delivery_ops') {
+    if (role === 'delivery') return product ? `Entregar ${product}` : 'Entrega de reposição';
+    if (role === 'clerk') return product ? `Receber ${product}` : 'Receber mercadoria';
+    return 'Autorizar reposição';
+  }
+  if (event.metadata.group === 'manual') return 'Interação pelo WhatsApp';
+  return statusText(String(event.metadata.group ?? 'schedule'));
+}
+
+function taskBodyForEvent(event: EventItem, role: Role): string {
+  const product = metadataText(event, 'product');
+  const quantity = metadataNumber(event, 'quantity');
+  const stockAfter = metadataNumber(event, 'stockAfter');
+
+  if (event.metadata.group === 'retail_inventory' && role === 'clerk' && product) {
+    return stockAfter === null
+      ? `Finalize a baixa de ${product} e confira o pagamento.`
+      : `Finalize a baixa de ${quantity ?? 1}x ${product}. Estoque estimado: ${stockAfter}.`;
+  }
+  if (event.metadata.group === 'delivery_ops' && product) {
+    return quantity === null ? `Acompanhe a reposição de ${product}.` : `Acompanhe ${quantity} unidade(s) de ${product} até a conferência.`;
+  }
+  return event.summary;
+}
+
+function tasksFromEvents(events: EventItem[]): MessageItem[] {
+  const seen = new Set<string>();
+  const tasks: MessageItem[] = [];
+
+  for (const event of events) {
+    for (const role of taskRolesForEvent(event)) {
+      const title = taskTitleForEvent(event, role);
+      const body = taskBodyForEvent(event, role);
+      const key = `${role}:${title}:${body}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      tasks.push({
+        id: `${event.id}:${role}`,
+        role,
+        title,
+        body,
+        status: 'derived',
+        createdAt: event.createdAt,
+      });
+    }
+  }
+
+  return tasks;
+}
+
 async function post(path: string, body?: unknown): Promise<void> {
   const response = await fetch(`${API_URL}${path}`, {
     method: 'POST',
@@ -250,6 +343,7 @@ function normalizeState(raw: Partial<SimState> | null): SimState {
 export default function Home() {
   const [state, setState] = useState<SimState | null>(null);
   const [selectedProfile, setSelectedProfile] = useState<Role | null>(null);
+  const [theme, setTheme] = useState<Theme>('light');
   const [error, setError] = useState<string | null>(null);
   const autoAdvanceRef = useRef({ key: '', inFlight: false });
 
@@ -267,6 +361,20 @@ export default function Home() {
     return () => window.clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    const storedTheme = window.localStorage.getItem('petstore.theme');
+    const preferredTheme: Theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    const nextTheme: Theme = storedTheme === 'dark' || storedTheme === 'light' ? storedTheme : preferredTheme;
+    setTheme(nextTheme);
+    document.documentElement.dataset.theme = nextTheme;
+  }, []);
+
+  function changeTheme(nextTheme: Theme) {
+    setTheme(nextTheme);
+    document.documentElement.dataset.theme = nextTheme;
+    window.localStorage.setItem('petstore.theme', nextTheme);
+  }
+
   const latestMessages = useMemo(() => {
     const seen = new Set<string>();
     return (state?.messages ?? [])
@@ -279,6 +387,18 @@ export default function Home() {
       .slice(0, 10);
   }, [state]);
 
+  const latestTasks = useMemo(() => {
+    const seen = new Set<string>();
+    return [...latestMessages, ...tasksFromEvents(state?.events ?? [])]
+      .filter((item) => {
+        const key = `${item.role}:${item.title}:${messageBody(item.body)}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice(0, 12);
+  }, [latestMessages, state]);
+
   const selectedActor = useMemo(() => state?.actors.find((actor) => actor.role === selectedProfile) ?? null, [selectedProfile, state]);
   const selectedSubscription = useMemo(
     () => state?.subscriptions.find((subscription) => subscription.role === selectedProfile && subscription.status === 'active') ?? null,
@@ -290,8 +410,8 @@ export default function Home() {
   }, [selectedProfile, state]);
   const selectedTasks = useMemo(() => {
     if (!selectedProfile) return [];
-    return latestMessages.filter((item) => item.role === selectedProfile).slice(0, 5);
-  }, [latestMessages, selectedProfile]);
+    return latestTasks.filter((item) => item.role === selectedProfile).slice(0, 5);
+  }, [latestTasks, selectedProfile]);
 
   async function autoAdvance(chainKey: string) {
     const current = autoAdvanceRef.current;
@@ -314,6 +434,16 @@ export default function Home() {
         <div>
           <h1>Pet Store</h1>
         </div>
+        <button
+          type="button"
+          className="theme-toggle"
+          aria-label={theme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'}
+          aria-pressed={theme === 'dark'}
+          onClick={() => changeTheme(theme === 'dark' ? 'light' : 'dark')}
+        >
+          <span>Claro</span>
+          <span>Escuro</span>
+        </button>
       </section>
 
       {error && <p className="error">{error}</p>}
@@ -453,7 +583,7 @@ export default function Home() {
         <div className="panel">
           <p className="eyebrow">Tarefas dos papéis</p>
           <div className="feed">
-            {latestMessages.map((item) => (
+            {latestTasks.map((item) => (
               <article className="message-item" key={item.id}>
                 <span>{roleLabel(item.role)}</span>
                 <div>

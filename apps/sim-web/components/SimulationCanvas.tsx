@@ -57,6 +57,12 @@ interface RuntimeActor {
   previousY: number;
 }
 
+interface DrawableActor {
+  actor: Actor;
+  runtime: RuntimeActor;
+  point: Point;
+}
+
 interface ActionStep {
   id: string;
   group: EventGroup;
@@ -199,6 +205,47 @@ function hashString(value: string): number {
     hash = Math.imul(hash, 16777619);
   }
   return hash >>> 0;
+}
+
+function resolveActorOverlap(actors: Actor[], positions: Record<string, RuntimeActor>, step: ActionStep | null, deliveryDriving: boolean): DrawableActor[] {
+  const drawable = actors.flatMap((actor): DrawableActor[] => {
+    const runtime = positions[actor.id];
+    if (!runtime || !actorVisible(actor, step) || (actor.role === 'delivery' && deliveryDriving)) return [];
+    return [{ actor, runtime, point: { x: runtime.x, y: runtime.y } }];
+  });
+
+  for (let pass = 0; pass < 5; pass += 1) {
+    for (let leftIndex = 0; leftIndex < drawable.length; leftIndex += 1) {
+      for (let rightIndex = leftIndex + 1; rightIndex < drawable.length; rightIndex += 1) {
+        const left = drawable[leftIndex];
+        const right = drawable[rightIndex];
+        const dx = right.point.x - left.point.x;
+        const dy = right.point.y - left.point.y;
+        const normalizedX = dx / 46;
+        const normalizedY = dy / 34;
+        const distance = Math.hypot(normalizedX, normalizedY);
+        if (distance >= 1) continue;
+
+        const fallbackAngle = ((hashString(`${left.actor.role}:${right.actor.role}`) % 360) / 360) * TAU;
+        const angle = distance > 0.001 ? Math.atan2(dy / 34, dx / 46) : fallbackAngle;
+        const push = (1 - distance) * 12 + 2;
+        const pushX = Math.cos(angle) * push;
+        const pushY = Math.sin(angle) * push * 0.72;
+        left.point.x -= pushX;
+        left.point.y -= pushY;
+        right.point.x += pushX;
+        right.point.y += pushY;
+      }
+    }
+  }
+
+  return drawable.map((item) => ({
+    ...item,
+    point: {
+      x: clamp(item.point.x, 34, WORLD_WIDTH - 34),
+      y: clamp(item.point.y, 92, WORLD_HEIGHT - 42),
+    },
+  }));
 }
 
 function eventGroup(event: EventItem): EventGroup {
@@ -1131,22 +1178,23 @@ function drawScene(
     if (!visibleIds.has(id)) delete positions[id];
   }
 
+  const drawableActors = resolveActorOverlap(actors, positions, active.step, deliveryDriving);
+  const ownerDrawable = drawableActors.find((item) => item.actor.role === 'pet_owner');
+  const ownerRuntime = ownerDrawable
+    ? { ...ownerDrawable.runtime, x: ownerDrawable.point.x, y: ownerDrawable.point.y }
+    : runtimeForRole(actors, positions, 'pet_owner');
   const activePetKind = metadataPetKind(active.step?.event);
   const activePetName = metadataText(active.step?.event, 'petName') ?? undefined;
-  const activePetPoint = companionPetPoint(active.step, active.progress, runtimeForRole(actors, positions, 'pet_owner'), activePetKind);
+  const activePetPoint = companionPetPoint(active.step, active.progress, ownerRuntime, activePetKind);
   if (activePetPoint) {
     drawPet(context, activePetKind, activePetPoint, now, 1, activePetName);
   }
 
-  actors
-    .sort((left, right) => (positions[left.id]?.y ?? 0) - (positions[right.id]?.y ?? 0))
-    .forEach((actor) => {
-      const runtime = positions[actor.id];
-      if (!runtime) return;
-      if (!actorVisible(actor, active.step)) return;
-      if (actor.role === 'delivery' && deliveryDriving) return;
+  drawableActors
+    .sort((left, right) => left.point.y - right.point.y)
+    .forEach(({ actor, runtime, point }) => {
       const carryingPackage = active.step?.kind === 'delivery_restock' && actor.role === 'delivery' && active.progress > 0.55 && active.progress < 0.78;
-      drawActor(context, actor, runtime, now, carryingPackage, actorLabel(actor, active.step), active.step?.event);
+      drawActor(context, actor, { ...runtime, x: point.x, y: point.y }, now, carryingPackage, actorLabel(actor, active.step), active.step?.event);
     });
 
   const chainProgress = chain.totalMs > 0 ? clamp(chainElapsed / chain.totalMs, 0, 1) : 0;
