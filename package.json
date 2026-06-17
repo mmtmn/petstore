@@ -20,6 +20,9 @@
     "sim:web:build": "cd apps/sim-web && bun run build",
     "seed": "bun run src/scripts/seed.ts",
     "smoke:domain": "bun run src/scripts/domain-smoke.ts",
+    "setup:wizard": "bash scripts/install-wizard.sh",
+    "security:scan": "bash scripts/security-scan.sh",
+    "security:scan:strict": "bash scripts/security-scan.sh --strict",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "validate": "bun run typecheck && bun test"
@@ -31,6 +34,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@bun-security-scanner/osv": "^1.0.0",
     "@types/bun": "^1.3.14",
     "@types/node": "^25.9.3",
     "typescript": "^6.0.3"

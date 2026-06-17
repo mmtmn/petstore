@@ -61,6 +61,7 @@ O WhatsApp permite:
 - O agente não deve chamar comandos internos de papel em turnos de WhatsApp.
 - `scripts/register-agent.sh` registra o agente no Genie com provider `codex` neste ambiente.
 - `scripts/wire-omni.sh` conecta a instância Omni ao agente e mantém a ponte por NATS.
+- `scripts/install-wizard.sh` automatiza setup local e start de Postgres, daemon, API e dashboard.
 
 ## Erros E Resiliência
 
@@ -70,3 +71,5 @@ O WhatsApp permite:
 - Adoção usa transação para criar lead e marcar animal como pendente.
 - O daemon de simulação registra falhas e continua no próximo intervalo.
 - O helper de WhatsApp fecha serviços no `finally` para evitar conexões abertas.
+- `bunfig.toml` e `apps/sim-web/bunfig.toml` configuram o scanner OSV do Bun.
+- `scripts/security-scan.sh` roda OSV/Bun e Trivy para dependências, segredos e misconfig.

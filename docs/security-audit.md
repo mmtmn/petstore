@@ -18,6 +18,9 @@ Auditoria prática do código local para o teste técnico: WhatsApp via Omni, Ge
 - **Sem stack trace em HTTP 500:** erros inesperados retornam mensagem genérica.
 - **Idempotência:** `whatsappMessageId` evita duplicar eventos quando o turno é reprocessado.
 - **Segredos fora do git:** `.env` não deve ser commitado; `.env.example` só documenta nomes de variáveis.
+- **SCA local:** Bun Security Scanner API usa `@bun-security-scanner/osv` no root e no `apps/sim-web`.
+- **Scanner amplo:** `scripts/security-scan.sh` roda OSV/Bun e Trivy para dependências, segredos e misconfig.
+- **Monitoramento no GitHub:** `.github/dependabot.yml` abre PRs semanais para npm/Bun, Go modules e Docker.
 
 ## Riscos E Mitigações
 
@@ -31,6 +34,7 @@ Auditoria prática do código local para o teste técnico: WhatsApp via Omni, Ge
 | Dependência de WhatsApp/Baileys | Pairing documentado e troubleshooting | Médio por instabilidade externa |
 | Dashboard sem autenticação local | Rodar localmente; não expor porta pública | Médio se publicado na internet |
 | Postgres local com senha padrão | Adequado para demo local | Alto se usado fora de ambiente local |
+| Scanner SCA dependente de rede | Bun/OSV e Trivy consultam bases externas/cache local | Baixo para demo, médio em CI sem rede |
 
 ## Recomendações Antes De Produção
 
@@ -47,17 +51,20 @@ Auditoria prática do código local para o teste técnico: WhatsApp via Omni, Ge
 bun run validate
 cd apps/sim-web && bun run build && cd ../..
 cd apps/sim-api && go test ./... && cd ../..
+bun run security:scan
 ```
 
-Também é útil configurar um scanner de dependências para o Bun:
+Para fazer Trivy falhar em achados `HIGH` ou `CRITICAL`:
 
 ```bash
-bun pm scan
+bun run security:scan:strict
 ```
 
-Nesta estação, `bun pm scan` está disponível, mas falha sem um scanner definido em `bunfig.toml`. Para a entrega pública, use GitHub Dependabot ou configure:
+## Ferramentas Encontradas Localmente
 
-```toml
-[install.security]
-scanner = "nome-do-scanner"
-```
+- `trivy`: instalado e usado pelo script.
+- `bun pm scan`: configurado com `@bun-security-scanner/osv`.
+- `wpscan`: encontrado em `/usr/local/bin`, mas é específico para WordPress e não se aplica a este projeto.
+- `gh`: disponível para checar GitHub/Dependabot se necessário.
+
+Não foram encontrados no PATH durante esta auditoria: `osv-scanner`, `grype`, `semgrep`, `snyk` ou `gitleaks`.

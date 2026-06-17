@@ -1,0 +1,15 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+node_modules
+apps/sim-web/node_modules
+apps/sim-web/.next
+data
+coverage
+dist
+*.log
+tmux-*.log
+.genie/worktrees
+docs/*.png

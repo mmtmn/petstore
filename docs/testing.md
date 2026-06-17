@@ -6,6 +6,7 @@
 bun run validate
 cd apps/sim-web && bun run build && cd ../..
 cd apps/sim-api && go test ./... && cd ../..
+bun run security:scan
 ```
 
 ## Cobertura Atual
@@ -16,6 +17,7 @@ cd apps/sim-api && go test ./... && cd ../..
 - `tests/ops.test.ts`: papéis internos, simulação determinística, roteamento WhatsApp, idempotência por mensagem e bloqueio de comandos internos pelo WhatsApp.
 - `apps/sim-api`: build/test Go da API de simulação.
 - `apps/sim-web`: build Next.js do dashboard.
+- `bun run security:scan`: SCA OSV via Bun e Trivy para filesystem, segredos e Dockerfile/config.
 
 ## Casos Críticos Para O Exame
 
@@ -37,6 +39,7 @@ cd apps/sim-api && go test ./... && cd ../..
 6. Enviar horário de retirada e conferir evento no dashboard.
 7. Enviar pedido veterinário e conferir triagem e notificação.
 8. Recarregar `http://localhost:3000` e confirmar que o relógio visual não reinicia do começo.
+9. Rodar `bash scripts/install-wizard.sh --no-start` em uma máquina limpa e confirmar que dependências de usuário e `.env` são preparados.
 
 ## Lacunas Conhecidas
 

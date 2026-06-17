@@ -108,6 +108,26 @@ docker compose version
 
 ## Setup Do Projeto
 
+### Caminho Rápido
+
+No Linux, macOS ou WSL2, rode o wizard:
+
+```bash
+git clone https://github.com/mmtmn/petstore.git
+cd petstore
+bash scripts/install-wizard.sh
+```
+
+Ele detecta o sistema, instala dependências de usuário, prepara `.env`, sobe Postgres, roda migração e inicia a simulação em `tmux`. O script não roda `sudo` sozinho; se faltar pacote de sistema, ele imprime o comando exato para você executar.
+
+Para também preparar Omni/Genie/WhatsApp:
+
+```bash
+bash scripts/install-wizard.sh --with-whatsapp --instance-name petcare-wa
+```
+
+### Caminho Manual
+
 ```bash
 git clone https://github.com/mmtmn/petstore.git
 cd petstore
@@ -251,6 +271,9 @@ bun run petcare -- ops-whatsapp-interaction --message "quero comprar areia para 
 - Testes unitários e de integração: `bun run validate`
 - Build do dashboard: `cd apps/sim-web && bun run build`
 - Testes da API Go da simulação: `cd apps/sim-api && go test ./...`
+- Auditoria local com OSV/Bun e Trivy: `bun run security:scan`
+- Auditoria estrita para HIGH/CRITICAL no Trivy: `bun run security:scan:strict`
+- Dependabot semanal configurado em `.github/dependabot.yml`
 - Mapa do código: [docs/codebase.md](docs/codebase.md)
 - Auditoria de segurança e riscos: [docs/security-audit.md](docs/security-audit.md)
 - Estratégia de testes: [docs/testing.md](docs/testing.md)

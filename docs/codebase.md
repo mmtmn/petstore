@@ -6,6 +6,7 @@ O código é dividido por responsabilidade para manter o agente testável sem de
 
 - `agents/petcare-concierge/`: persona e wrappers usados pelo Genie.
 - `scripts/`: setup de Genie/Omni e conexão da instância WhatsApp.
+- `bunfig.toml`: scanner OSV para o Bun Security Scanner API.
 - `src/domain/`: regras de negócio da loja, adoção, clínica, reservas e triagem.
 - `src/db/`: schema SQLite e seed do domínio.
 - `src/http/`: API HTTP local para integrações e testes.
@@ -62,3 +63,5 @@ Papéis internos ainda existem para visualização e simulação, mas WhatsApp n
 - Nova ação determinística: `src/ops/service.ts`.
 - Novo dado no dashboard: `apps/sim-api/cmd/sim-api/main.go` e `apps/sim-web/app/page.tsx`.
 - Nova regra de conversa: `agents/petcare-concierge/AGENTS.md` e testes em `tests/ops.test.ts`.
+- Novo passo de instalação: `scripts/install-wizard.sh`.
+- Nova verificação de segurança: `scripts/security-scan.sh`.
