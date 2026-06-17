@@ -70,7 +70,7 @@ const zones = {
   officeDoor: { x: 392, y: 252 },
   ownerDesk: { x: 346, y: 222 },
   counter: { x: 330, y: 400 },
-  retailShelf: { x: 416, y: 398 },
+  retailShelf: { x: 388, y: 398 },
   stockAisle: { x: 620, y: 386 },
   stock: { x: 654, y: 386 },
   clinicDoor: { x: 532, y: 306 },
@@ -465,7 +465,7 @@ function drawMap(context: CanvasRenderingContext2D, now: number, clock: SimClock
   drawPixelRect(context, 250, 138, 86, 24, '#f5f1df', '#202733', 3);
   drawPixelRect(context, 256, 330, 110, 42, '#734d36', '#202733', 3);
   drawPixelRect(context, 270, 374, 72, 24, '#f6d79c', '#202733', 3);
-  drawShelf(context, 382, 330);
+  drawShelf(context, 348, 330);
   drawPixelRect(context, 546, 198, 100, 52, '#f6f0df', '#202733', 3);
   drawPixelRect(context, 532, 260, 76, 26, '#83bfd5', '#202733', 3);
   drawPixelRect(context, 724, 140, 94, 38, '#f5f1df', '#202733', 3);
