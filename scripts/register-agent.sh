@@ -5,6 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 AGENT_NAME="${PETCARE_AGENT_NAME:-petcare-concierge}"
 AGENT_DIR="$ROOT_DIR/agents/petcare-concierge"
 GENIE_SCOPE="${GENIE_AGENT_SCOPE:-global}"
+CODEX_MODEL="${PETCARE_CODEX_MODEL:-gpt-5.4}"
 DESCRIPTION="WhatsApp PetCare Concierge backed by SQLite, MCP, HTTP API, and CLI tools"
 
 case "$GENIE_SCOPE" in
@@ -50,6 +51,7 @@ sql_escape() {
 AGENT_NAME_SQL="$(sql_escape "$AGENT_NAME")"
 AGENT_DIR_SQL="$(sql_escape "$AGENT_DIR")"
 DESCRIPTION_SQL="$(sql_escape "$DESCRIPTION")"
+CODEX_MODEL_SQL="$(sql_escape "$CODEX_MODEL")"
 
 genie db query "
 UPDATE agents
@@ -58,6 +60,7 @@ SET
   metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(
     'dir', '${AGENT_DIR_SQL}',
     'provider', 'codex',
+    'model', '${CODEX_MODEL_SQL}',
     'color', 'green',
     'description', '${DESCRIPTION_SQL}',
     'permissions', jsonb_build_object(
