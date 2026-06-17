@@ -90,11 +90,8 @@ function roleLabel(role: Role): string {
   return labels[role];
 }
 
-function statusLabel(status: string): string {
-  if (status === 'pending') return 'na fila';
-  if (status === 'sent') return 'enviada';
-  if (status === 'read') return 'lida';
-  return status;
+function messageBody(body: string): string {
+  return body.replace(/^\[[^\]]+\]\s*/, '').trim();
 }
 
 function eventGroup(event: EventItem): string {
@@ -134,7 +131,17 @@ export default function Home() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const latestMessages = useMemo(() => state?.messages.slice(0, 10) ?? [], [state]);
+  const latestMessages = useMemo(() => {
+    const seen = new Set<string>();
+    return (state?.messages ?? [])
+      .filter((item) => {
+        const key = `${item.role}:${item.title}:${messageBody(item.body)}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice(0, 10);
+  }, [state]);
 
   async function runCommand(command: () => Promise<void>) {
     setBusy(true);
@@ -253,13 +260,15 @@ export default function Home() {
           </div>
         </div>
         <div className="panel">
-          <p className="eyebrow">Mensagens</p>
+          <p className="eyebrow">Tarefas dos papéis</p>
           <div className="feed">
             {latestMessages.map((item) => (
-              <article key={item.id}>
+              <article className="message-item" key={item.id}>
                 <span>{roleLabel(item.role)}</span>
-                <strong>{item.title}</strong>
-                <small>{statusLabel(item.status)}</small>
+                <div>
+                  <strong>{item.title}</strong>
+                  <small>{messageBody(item.body)}</small>
+                </div>
               </article>
             ))}
           </div>

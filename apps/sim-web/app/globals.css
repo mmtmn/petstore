@@ -223,6 +223,16 @@ textarea {
   padding-bottom: 8px;
 }
 
+.feed article.message-item {
+  grid-template-columns: 86px minmax(0, 1fr);
+  align-items: start;
+}
+
+.message-item div {
+  display: grid;
+  gap: 4px;
+}
+
 .inventory div {
   display: grid;
   grid-template-columns: 48px minmax(126px, 1fr) 82px;
@@ -247,6 +257,11 @@ textarea {
 .inventory small {
   text-align: right;
   color: var(--muted);
+}
+
+.message-item small {
+  text-align: left;
+  overflow-wrap: break-word;
 }
 
 @media (max-width: 960px) {

@@ -47,6 +47,7 @@ If it prints `"handled": false`, continue the turn as a normal concierge convers
 Use `simulationEvent.metadata` as conversation state:
 
 - If `pendingQuestion` is `pickup_time`, search/confirm the product and ask what time the client wants to pick it up.
+- If `outsideBusinessHours` is present, explain that pickups/appointments happen during the `suggestedWindow` and ask for another time. Do not reserve stock or confirm the appointment yet.
 - If `journey` is `retail_order` and `scheduledTime` exists, confirm the pickup. If `productId` and `quantity` exist, use `./petcare-tool reserve` before replying.
 - If `pendingQuestion` is `appointment_time`, triage the symptom and ask for the preferred appointment time/window.
 - If `journey` is `vet_visit` and `scheduledTime` exists, use `./petcare-tool book-appointment` once guardian name, phone, pet name, species, reason, and preferred window are known.

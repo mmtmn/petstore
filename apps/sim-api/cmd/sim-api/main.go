@@ -234,7 +234,7 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 		Subscriptions: subs,
 		Actors:        actors(subs, events),
 		Inventory:     inventory(inventoryEvents),
-		Clock:         clockFromEvents(events),
+		Clock:         clockFromEvents(inventoryEvents),
 		GeneratedAt:   time.Now().UTC(),
 	}
 	writeJSON(w, http.StatusOK, state)
@@ -457,10 +457,16 @@ func actors(subs []subscription, events []opsEvent) []actor {
 }
 
 func clockFromEvents(events []opsEvent) simClock {
-	if len(events) == 0 {
+	metadata := map[string]any{}
+	for _, event := range events {
+		if _, ok := number(event.Metadata["simHour"]); ok {
+			metadata = event.Metadata
+			break
+		}
+	}
+	if len(metadata) == 0 {
 		return simClock{Day: 1, Hour: 7, Minute: 0, Label: "07:00", Phase: "owner_arrival", StoreOpen: false}
 	}
-	metadata := events[0].Metadata
 	hour, _ := number(metadata["simHour"])
 	minute, _ := number(metadata["simMinute"])
 	day, _ := number(metadata["simDay"])
@@ -473,7 +479,7 @@ func clockFromEvents(events []opsEvent) simClock {
 	}
 	phase, _ := metadata["dayPhase"].(string)
 	if phase == "" {
-		phase = "open"
+		phase = "closed"
 	}
 	openNumber, hasOpenNumber := number(metadata["storeOpen"])
 	openBool, hasOpenBool := metadata["storeOpen"].(bool)

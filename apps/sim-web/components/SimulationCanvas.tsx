@@ -73,6 +73,7 @@ interface ActionChain {
   label: string;
   steps: ActionStep[];
   totalMs: number;
+  autoAdvance: boolean;
 }
 
 type Point = { x: number; y: number };
@@ -239,6 +240,7 @@ function actorPalette(actor: Actor, event: EventItem | undefined): ActorPalette 
 
 function chainTitle(event: EventItem): string {
   if (event.metadata.source === 'whatsapp') {
+    if (event.metadata.outsideBusinessHours) return 'WhatsApp: fora do expediente';
     if (event.metadata.journey === 'retail_order') return event.metadata.scheduledTime ? 'WhatsApp: retirada agendada' : 'WhatsApp: pedido de produto';
     if (event.metadata.journey === 'vet_visit') return event.metadata.scheduledTime ? 'WhatsApp: consulta agendada' : 'WhatsApp: pedido veterinário';
     if (event.metadata.journey === 'adoption') return 'WhatsApp: triagem de adoção';
@@ -276,7 +278,7 @@ function chainTitle(event: EventItem): string {
 
 function buildActionChain(state: SimState | null): ActionChain {
   if (!state?.events.length) {
-    return { key: 'empty', label: 'aguardando eventos', steps: [], totalMs: STEP_MS };
+    return { key: 'empty', label: 'aguardando eventos', steps: [], totalMs: STEP_MS, autoAdvance: false };
   }
 
   const recentWhatsAppEvent = state.events.find((event) => {
@@ -306,6 +308,7 @@ function buildActionChain(state: SimState | null): ActionChain {
     label: latestTick ?? eventTickLabel(latest),
     steps,
     totalMs: Math.max(1, steps.length) * STEP_MS + END_PAUSE_MS,
+    autoAdvance: steps.every((step) => step.event.kind !== 'player_action'),
   };
 }
 
@@ -904,6 +907,11 @@ function actorVisible(actor: Actor, step: ActionStep | null): boolean {
   if (step.group === 'retail_inventory') return actor.role === 'owner' || actor.role === 'clerk' || actor.role === 'pet_owner' || actor.role === 'vet';
   if (step.group === 'clinic') return actor.role === 'owner' || actor.role === 'vet' || actor.role === 'clerk' || actor.role === 'pet_owner';
   if (step.group === 'adoption') return actor.role === 'owner' || actor.role === 'vet' || actor.role === 'clerk' || actor.role === 'pet_adopter';
+  if (step.group === 'manual') {
+    const actorRole = step.actorRole ?? 'owner';
+    const targetRole = step.targetRole ?? 'owner';
+    return actor.role === actorRole || actor.role === targetRole || actor.role === 'owner';
+  }
   return true;
 }
 
@@ -1025,7 +1033,7 @@ export function SimulationCanvas({
       const elapsed = now - chainRef.current.startedAt;
       const result = drawScene(context, stateRef.current, positionsRef.current, chain, elapsed, now, deltaSeconds);
 
-      if (result.done && chain.steps.length > 0 && chainRef.current.completedKey !== chain.key) {
+      if (result.done && chain.autoAdvance && chain.steps.length > 0 && chainRef.current.completedKey !== chain.key) {
         chainRef.current.completedKey = chain.key;
         window.setTimeout(() => completeRef.current?.(chain.key), 0);
       }

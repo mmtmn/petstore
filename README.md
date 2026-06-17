@@ -211,7 +211,7 @@ bun run petcare -- ops-whatsapp-interaction --message "passo aí às 15h" --chat
 
 Those actions are saved as `player_action` events and can route messages to the involved roles.
 
-Natural WhatsApp turns also affect the simulation. When `./whatsapp-turn` cannot fully handle a message as a deterministic role command, it records the inbound text as a `player_action` with `source: whatsapp`, inferred actor/target roles, Omni chat metadata, a stable `customerKey`/`spriteSeed`, and journey metadata such as `retail_order`, `vet_visit`, or `adoption`. Product orders can ask for pickup time; the next WhatsApp message with a time schedules the pickup, decrements inventory, and animates that same customer walking into the store. Vet requests and adoption screening use the same pattern.
+Natural WhatsApp turns also affect the simulation. When `./whatsapp-turn` cannot fully handle a message as a deterministic role command, it records the inbound text as a `player_action` with `source: whatsapp`, inferred actor/target roles, Omni chat metadata, a stable `customerKey`/`spriteSeed`, and journey metadata such as `retail_order`, `vet_visit`, or `adoption`. Product orders can ask for pickup time; the next WhatsApp message with a business-hours time schedules the pickup, decrements inventory, and animates that same customer walking into the store. After-hours times, such as `2am`, stay pending with `outsideBusinessHours` and do not open the store or move stock. Vet requests and adoption screening use the same pattern.
 
 ## Browser Simulation
 

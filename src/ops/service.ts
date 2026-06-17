@@ -609,6 +609,8 @@ interface WhatsAppSimulationRoute {
   quantity?: number;
   amountCents?: number;
   stockDelta?: number;
+  outsideBusinessHours?: boolean;
+  suggestedWindow?: string;
   summary?: string;
 }
 
@@ -647,10 +649,15 @@ function routeQuantity(normalized: string, pendingEvent: OpsEvent | null): numbe
 
 function preferredTimeFromText(message: string): string | null {
   const normalized = normalizeText(message);
-  const explicit = message.match(/\b(?:às|as|para|por volta das)\s+(\d{1,2})(?::(\d{2}))?\s*h?\b/i) ?? message.match(/\b(\d{1,2})h(\d{2})?\b/i);
+  const explicit =
+    message.match(/\b(?:às|as|para|por volta das)\s+(\d{1,2})(?::(\d{2}))?\s*(h|am|pm)?\b/i) ??
+    message.match(/\b(\d{1,2})(?::(\d{2}))?\s*(h|am|pm)\b/i);
   if (explicit) {
-    const hour = Number.parseInt(explicit[1]!, 10);
+    const suffix = explicit[3]?.toLowerCase();
+    let hour = Number.parseInt(explicit[1]!, 10);
     const minute = explicit[2] ? Number.parseInt(explicit[2], 10) : 0;
+    if (suffix === 'pm' && hour < 12) hour += 12;
+    if (suffix === 'am' && hour === 12) hour = 0;
     if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59) return `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
   }
   if (hasAny(normalized, ['hoje a tarde', 'hoje de tarde', 'essa tarde'])) return 'hoje à tarde';
@@ -662,8 +669,40 @@ function preferredTimeFromText(message: string): string | null {
   return null;
 }
 
+function explicitHourFromPreferredTime(time: string): number | null {
+  const match = time.match(/^(\d{2}):\d{2}$/);
+  return match ? Number.parseInt(match[1]!, 10) : null;
+}
+
+function isBusinessTime(time: string): boolean {
+  if (time.includes('noite')) return false;
+  if (time.includes('manhã') || time.includes('tarde')) return true;
+  const hour = explicitHourFromPreferredTime(time);
+  return hour === null ? true : hour >= 9 && hour <= 18;
+}
+
 function normalizeCustomerName(name: string): string {
   return normalizeText(name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cliente';
+}
+
+function meaningfulDisplayName(value: string | null | undefined): string | null {
+  const clean = value?.trim();
+  if (!clean || clean.length < 2) return null;
+  if (!/[A-Za-zÀ-ÿ0-9]/.test(clean)) return null;
+  if (['whatsapp user', 'unknown', 'undefined', 'null'].includes(clean.toLowerCase())) return null;
+  return clean;
+}
+
+function fallbackCustomerName(context: RoleContext, role: OpsRole): string {
+  const digits = context.phone?.replace(/\D/g, '') ?? '';
+  if (digits.length >= 4) return `Cliente ${digits.slice(-4)}`;
+  if (role === 'pet_adopter') return roleLabel('pet_adopter');
+  if (role === 'pet_owner') return roleLabel('pet_owner');
+  return roleLabel(role);
+}
+
+function customerDisplayName(context: RoleContext, subscription: RoleSubscription | null, role: OpsRole): string {
+  return meaningfulDisplayName(context.displayName) ?? meaningfulDisplayName(subscription?.displayName) ?? fallbackCustomerName(context, role);
 }
 
 function customerIdentity(context: RoleContext, displayName: string): { key: string; phone: string } {
@@ -699,6 +738,7 @@ function inferWhatsAppSimulationRoute(
 ): WhatsAppSimulationRoute {
   const mentionedRole = detectRole(normalized);
   const scheduledTime = preferredTimeFromText(message);
+  const scheduledInsideBusinessHours = scheduledTime ? isBusinessTime(scheduledTime) : false;
   const pendingQuestion = pendingEvent?.metadata.pendingQuestion;
   const pendingJourney = typeof pendingEvent?.metadata.journey === 'string' ? pendingEvent.metadata.journey : null;
   const explicitProduct = productFromText(normalized);
@@ -713,6 +753,23 @@ function inferWhatsAppSimulationRoute(
         : 'pet_owner');
 
   if (pendingQuestion === 'pickup_time' && scheduledTime) {
+    if (!scheduledInsideBusinessHours) {
+      return {
+        role: 'pet_owner',
+        targetRole: 'clerk',
+        action: 'horário de retirada fora do expediente',
+        reason: 'pickup_after_hours',
+        group: 'manual',
+        journey: 'retail_order',
+        pendingQuestion: 'pickup_time',
+        scheduledTime,
+        quantity,
+        outsideBusinessHours: true,
+        suggestedWindow: '09:00-18:00',
+        summary: `${roleLabel('pet_owner')} pediu retirada${product ? ` de ${quantity}x ${product.name}` : ''} às ${scheduledTime}, fora do expediente. Aguardando novo horário entre 09:00 e 18:00.`,
+        ...(product && { product }),
+      };
+    }
     return {
       role: 'pet_owner',
       targetRole: 'clerk',
@@ -729,6 +786,21 @@ function inferWhatsAppSimulationRoute(
   }
 
   if (pendingQuestion === 'appointment_time' && scheduledTime) {
+    if (!scheduledInsideBusinessHours) {
+      return {
+        role: 'pet_owner',
+        targetRole: 'vet',
+        action: 'horário de consulta fora do expediente',
+        reason: 'appointment_after_hours',
+        group: 'manual',
+        journey: 'vet_visit',
+        pendingQuestion: 'appointment_time',
+        scheduledTime,
+        outsideBusinessHours: true,
+        suggestedWindow: '09:00-18:00',
+        summary: `${roleLabel('pet_owner')} pediu consulta veterinária às ${scheduledTime}, fora do expediente. Aguardando novo horário entre 09:00 e 18:00.`,
+      };
+    }
     return {
       role: 'pet_owner',
       targetRole: 'vet',
@@ -760,9 +832,12 @@ function inferWhatsAppSimulationRoute(
       reason: 'veterinary_need',
       group: 'clinic',
       journey: 'vet_visit',
-      ...(scheduledTime ? { scheduledTime } : { pendingQuestion: 'appointment_time' }),
+      ...(scheduledTime && scheduledInsideBusinessHours ? { scheduledTime } : { pendingQuestion: 'appointment_time' }),
+      ...(scheduledTime && !scheduledInsideBusinessHours ? { scheduledTime, outsideBusinessHours: true, suggestedWindow: '09:00-18:00' } : {}),
       summary: scheduledTime
-        ? `${roleLabel('pet_owner')} agendou uma visita veterinária pelo WhatsApp para ${scheduledTime}.`
+        ? scheduledInsideBusinessHours
+          ? `${roleLabel('pet_owner')} agendou uma visita veterinária pelo WhatsApp para ${scheduledTime}.`
+          : `${roleLabel('pet_owner')} pediu consulta veterinária às ${scheduledTime}, fora do expediente. Aguardando novo horário entre 09:00 e 18:00.`
         : `${roleLabel('pet_owner')} pediu atendimento veterinário pelo WhatsApp. Aguardando melhor horário.`,
     };
   }
@@ -791,12 +866,20 @@ function inferWhatsAppSimulationRoute(
       quantity,
       ...(product && { product }),
       ...(scheduledTime
-        ? {
+        ? scheduledInsideBusinessHours
+          ? {
             scheduledTime,
             amountCents: product ? product.priceCents * quantity : 0,
             summary: `${roleLabel('pet_owner')} agendou retirada${product ? ` de ${quantity}x ${product.name}` : ''} pelo WhatsApp para ${scheduledTime}.`,
             ...(product && { stockDelta: -quantity }),
           }
+          : {
+              pendingQuestion: 'pickup_time' as const,
+              scheduledTime,
+              outsideBusinessHours: true,
+              suggestedWindow: '09:00-18:00',
+              summary: `${roleLabel('pet_owner')} pediu retirada${product ? ` de ${quantity}x ${product.name}` : ''} às ${scheduledTime}, fora do expediente. Aguardando novo horário entre 09:00 e 18:00.`,
+            }
         : {
             pendingQuestion: 'pickup_time' as const,
             summary: `${roleLabel('pet_owner')} pediu ${product ? `${quantity}x ${product.name}` : 'um produto'} pelo WhatsApp. Aguardando horário de retirada.`,
@@ -1105,7 +1188,7 @@ export class OpsService {
     const subscription = context.chatId ? await this.store.findSubscriptionByChat(context.chatId) : null;
     const pending = pendingWhatsAppEvent(recent, context);
     const inferred = inferWhatsAppSimulationRoute(normalized, subscription?.role, cleanMessage, pending);
-    const displayName = context.displayName?.trim() || subscription?.displayName?.trim() || roleLabel(inferred.role);
+    const displayName = customerDisplayName(context, subscription, inferred.role);
     const identity = customerIdentity(context, displayName);
     return this.recordPlayerAction({
       role: inferred.role,
@@ -1130,6 +1213,8 @@ export class OpsService {
         routeReason: inferred.reason,
         ...(inferred.pendingQuestion && { pendingQuestion: inferred.pendingQuestion }),
         ...(inferred.scheduledTime && { scheduledTime: inferred.scheduledTime }),
+        ...(inferred.outsideBusinessHours && { outsideBusinessHours: 1 }),
+        ...(inferred.suggestedWindow && { suggestedWindow: inferred.suggestedWindow }),
         ...(pending && { continuedFromEventId: pending.id }),
         ...(inferred.product && { productId: inferred.product.id, product: inferred.product.name, species: speciesForProduct(inferred.product) }),
         ...(inferred.quantity && { quantity: inferred.quantity }),

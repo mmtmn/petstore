@@ -283,6 +283,31 @@ describe('ops roles', () => {
     expect(pickup.simulationEvent?.metadata.spriteSeed).toBe(order.simulationEvent?.metadata.spriteSeed);
   });
 
+  test('keeps after-hours WhatsApp pickup requests pending and uses a sane customer label', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store);
+    const context = { chatId: 'late-client@chat', instanceId: 'inst', displayName: '.', phone: '+55 19 99473-0087' };
+
+    const order = await service.handleInboundMessage('quero reservar 1 saco de areia para gato', {
+      ...context,
+      messageId: 'wa-late-order-1',
+    });
+    const latePickup = await service.handleInboundMessage('passo 2am', {
+      ...context,
+      messageId: 'wa-late-order-2',
+    });
+
+    expect(order.simulationEvent?.actorName).toBe('Cliente 0087');
+    expect(latePickup.simulationEvent?.actorName).toBe('Cliente 0087');
+    expect(latePickup.simulationEvent?.metadata.routeReason).toBe('pickup_after_hours');
+    expect(latePickup.simulationEvent?.metadata.pendingQuestion).toBe('pickup_time');
+    expect(latePickup.simulationEvent?.metadata.outsideBusinessHours).toBe(1);
+    expect(latePickup.simulationEvent?.metadata.scheduledTime).toBe('02:00');
+    expect(latePickup.simulationEvent?.metadata.stockDelta).toBeUndefined();
+    expect(latePickup.simulationEvent?.amountCents).toBe(0);
+    expect(latePickup.simulationEvent?.metadata.group).toBe('manual');
+  });
+
   test('routes natural WhatsApp veterinary messages to the vet in the simulation', async () => {
     const store = new MemoryOpsStore();
     const service = new OpsService(store);
