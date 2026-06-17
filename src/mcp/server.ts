@@ -26,8 +26,8 @@ const server = new McpServer({
 server.registerTool(
   'search_inventory',
   {
-    title: 'Search pet store inventory',
-    description: 'Searches the SQLite-backed retail catalog for food, hygiene, and health products.',
+    title: 'Consultar estoque da loja',
+    description: 'Consulta o catálogo SQLite de alimentos, higiene e produtos de saúde para animais de estimação.',
     inputSchema: {
       query: z.string().optional(),
       species: z.union([speciesEnum, z.literal('all')]).optional(),
@@ -41,8 +41,8 @@ server.registerTool(
 server.registerTool(
   'list_adoptable_pets',
   {
-    title: 'List adoptable pets',
-    description: 'Returns adoptable animals from the shelter side of the pet store.',
+    title: 'Listar animais para adoção',
+    description: 'Retorna animais disponíveis na área de adoção da loja.',
     inputSchema: {
       species: z.union([speciesEnum, z.literal('all')]).optional(),
       size: z.enum(['small', 'medium', 'large', 'any']).optional(),
@@ -56,8 +56,8 @@ server.registerTool(
 server.registerTool(
   'triage_symptoms',
   {
-    title: 'Veterinary symptom triage',
-    description: 'Classifies reported symptoms as routine, urgent, or emergency using deterministic safety rules.',
+    title: 'Triagem veterinária de sintomas',
+    description: 'Classifica sintomas relatados como rotina, urgente ou emergência usando regras determinísticas de segurança.',
     inputSchema: {
       description: z.string().min(1),
     },
@@ -68,8 +68,8 @@ server.registerTool(
 server.registerTool(
   'book_vet_appointment',
   {
-    title: 'Book veterinary appointment',
-    description: 'Creates a veterinary appointment request and notifies staff.',
+    title: 'Agendar consulta veterinária',
+    description: 'Cria uma solicitação de consulta veterinária e notifica a equipe.',
     inputSchema: {
       guardianName: z.string().min(2),
       phone: z.string().min(8),
@@ -85,8 +85,8 @@ server.registerTool(
 server.registerTool(
   'create_adoption_lead',
   {
-    title: 'Create adoption lead',
-    description: 'Creates an adoption lead, marks the selected pet as pending, and notifies the adoption team.',
+    title: 'Criar lead de adoção',
+    description: 'Cria um lead de adoção, marca o animal selecionado como pendente e notifica a equipe de adoção.',
     inputSchema: {
       petId: z.string().min(1),
       guardianName: z.string().min(2),

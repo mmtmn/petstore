@@ -174,11 +174,13 @@ describe('ops roles', () => {
   test('parses Portuguese and English role aliases', () => {
     expect(parseOpsRole('dono')).toBe('owner');
     expect(parseOpsRole('veterinario')).toBe('vet');
+    expect(parseOpsRole('responsável pelo animal de estimação')).toBe('pet_owner');
     expect(parseOpsRole('pet-adopter')).toBe('pet_adopter');
   });
 
   test('generates role-prefixed activation code', () => {
     expect(generateActivationCode('owner')).toMatch(/^OWN-[A-Z0-9]{6}$/);
+    expect(generateActivationCode('pet_owner')).toMatch(/^RAE-[A-Z0-9]{6}$/);
   });
 
   test('binds, changes, stops, and reads role inbox', async () => {
@@ -212,7 +214,7 @@ describe('ops roles', () => {
     const start = await service.handleInboundMessage('quero ser dono', context);
     expect(start.handled).toBe(true);
     expect(start.action).toBe('start_role');
-    expect(start.reply).toContain('owner');
+    expect(start.reply).toContain('proprietário');
     expect(start.reply.startsWith('[Assistente]')).toBe(true);
 
     const status = await service.handleInboundMessage('status do meu papel', context);
@@ -339,7 +341,7 @@ describe('ops roles', () => {
 
     expect(reply.handled).toBe(true);
     expect(reply.action).toBe('role_proxy');
-    expect(reply.reply.startsWith('[Owner]')).toBe(true);
+    expect(reply.reply.startsWith('[Proprietário]')).toBe(true);
     expect(store.events.at(-1)?.kind).toBe('player_action');
   });
 
@@ -462,7 +464,7 @@ describe('ops roles', () => {
     const action = await service.recordPlayerAction({
       role: 'owner',
       action: 'aprovar entrega de medicamentos',
-      actorName: 'Owner',
+      actorName: 'Proprietário',
       targetRole: 'delivery',
       message: 'prioridade alta',
     });

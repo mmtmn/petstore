@@ -382,11 +382,11 @@ func (s *server) subscriptions(ctx context.Context) ([]subscription, error) {
 func actors(subs []subscription, events []opsEvent) []actor {
 	roleOrder := []string{"owner", "vet", "clerk", "delivery", "pet_owner", "pet_adopter"}
 	roleNames := map[string]string{
-		"owner":       "Owner",
-		"vet":         "Vet",
-		"clerk":       "Clerk",
-		"delivery":    "Delivery",
-		"pet_owner":   "Cliente",
+		"owner":       "Proprietário",
+		"vet":         "Veterinário",
+		"clerk":       "Atendente",
+		"delivery":    "Entregador",
+		"pet_owner":   "Responsável",
 		"pet_adopter": "Adotante",
 	}
 	base := map[string][2]int{

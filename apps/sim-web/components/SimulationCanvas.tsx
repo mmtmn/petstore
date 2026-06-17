@@ -87,11 +87,11 @@ const TAU = Math.PI * 2;
 const roles: Role[] = ['owner', 'vet', 'clerk', 'delivery', 'pet_owner', 'pet_adopter'];
 
 const roleLabels: Record<Role, string> = {
-  owner: 'Owner',
-  vet: 'Vet',
-  clerk: 'Clerk',
-  delivery: 'Delivery',
-  pet_owner: 'Cliente',
+  owner: 'Proprietário',
+  vet: 'Veterinário',
+  clerk: 'Atendente',
+  delivery: 'Entregador',
+  pet_owner: 'Responsável',
   pet_adopter: 'Adotante',
 };
 
@@ -227,7 +227,7 @@ function metadataPetKind(event: EventItem | undefined): PetKind {
 }
 
 function actorLabel(actor: Actor, step: ActionStep | null): string {
-  if (actor.role === 'pet_owner') return metadataText(step?.event, 'clientName') ?? 'Cliente';
+  if (actor.role === 'pet_owner') return metadataText(step?.event, 'clientName') ?? 'Responsável';
   if (actor.role === 'pet_adopter') return metadataText(step?.event, 'clientName') ?? 'Adotante';
   return roleLabels[actor.role];
 }
@@ -248,16 +248,16 @@ function chainTitle(event: EventItem): string {
   }
   switch (eventGroup(event)) {
     case 'schedule':
-      if (event.kind === 'owner_arrival') return 'Owner abre a loja';
+      if (event.kind === 'owner_arrival') return 'Proprietário abre a loja';
       if (event.kind === 'staff_arrival') return 'Equipe chega';
       if (event.kind === 'store_closing') return 'Fechamento';
-      if (event.kind === 'owner_departure') return 'Owner sai por último';
+      if (event.kind === 'owner_departure') return 'Proprietário sai por último';
       if (event.kind === 'store_closed') return 'Loja fechada';
       return 'Loja aberta';
     case 'delivery_ops':
-      if (event.kind === 'owner_reorder') return 'Owner autoriza reposição';
+      if (event.kind === 'owner_reorder') return 'Proprietário autoriza reposição';
       if (event.kind === 'delivery_restock') return 'Entrega de estoque';
-      if (event.kind === 'staff_schedule_risk') return 'Owner ajusta escala';
+      if (event.kind === 'staff_schedule_risk') return 'Proprietário ajusta escala';
       if (event.kind === 'delivery_late') return 'Entrega atrasada';
       return 'Entrega no estoque';
     case 'retail_inventory':

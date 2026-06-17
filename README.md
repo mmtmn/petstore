@@ -1,18 +1,18 @@
 # Agente Conversacional no WhatsApp - PetCare Concierge
 
-Agente para WhatsApp que atende uma operacao de pet shop, adocao e clinica veterinaria. O canal e o WhatsApp via Omni/Baileys; a orquestracao do agente e o Genie; a capacidade real vem de uma camada local de ferramentas com SQLite, Postgres, HTTP API, CLI e MCP.
+Agente para WhatsApp que atende uma loja para animais de estimação, adoção e clínica veterinária. O canal é o WhatsApp via Omni/Baileys; a orquestração do agente é o Genie; a capacidade real vem de uma camada local de ferramentas com SQLite, Postgres, HTTP API, CLI e MCP.
 
 ## O Que Ele Faz
 
-- Consulta estoque de produtos pet.
-- Lista animais disponiveis para adocao.
-- Cria leads de adocao e marca o animal como `pending`.
-- Faz triagem veterinaria por regras de seguranca e cria solicitacao de consulta.
+- Consulta estoque de produtos para animais de estimação.
+- Lista animais disponíveis para adoção.
+- Cria leads de adoção e marca o animal como `pending`.
+- Faz triagem veterinária por regras de segurança e cria solicitação de consulta.
 - Reserva produtos e reduz estoque.
-- Cria notificacoes internas para equipe de veterinaria, adocao e estoque.
-- Roda uma simulacao operacional automatica da loja persistida em Postgres.
-- Permite que usuarios de WhatsApp assumam papeis: `owner`, `vet`, `clerk`, `delivery`, `pet_owner` ou `pet_adopter`.
-- Usa codigos de ativacao por WhatsApp para rotear mensagens do papel correto para o chat correto.
+- Cria notificações internas para equipe de veterinária, adoção e estoque.
+- Roda uma simulação operacional automática da loja persistida em Postgres.
+- Permite que usuários de WhatsApp assumam papéis: proprietário, veterinário, atendente, entregador, responsável pelo animal de estimação ou adotante.
+- Usa códigos de ativação por WhatsApp para rotear mensagens do papel correto para o chat correto.
 
 ## Arquitetura
 
@@ -197,11 +197,11 @@ The simulator persists to Postgres:
 - `ops_events`: sales, expenses, late staff, delivery negotiation, vet work, adoption checks.
 - `ops_role_messages`: role-targeted messages routed by activation code and WhatsApp chat id.
 
-The simulator advances an internal store clock one deterministic hour per tick. The owner arrives first, staff arrive before opening, the store closes at night, staff leave, and the owner leaves last. Open-hour ticks generate schedule, retail, clinic and adoption activity; delivery/restock events are generated only when product sales or clinical medication use push inventory below a reorder point and the owner authorizes replenishment.
+O simulador avança o relógio interno da loja uma hora determinística por tick. O proprietário chega primeiro, a equipe chega antes da abertura, a loja fecha à noite, a equipe vai embora e o proprietário sai por último. Ticks em horário aberto geram agenda, varejo, clínica e adoção; eventos de entrega/reposição só aparecem quando vendas ou uso de medicação clínica deixam o estoque abaixo do ponto de reposição e o proprietário autoriza a compra.
 
-Ticks are deterministic. Given the same `PETCARE_SIM_SEED` and database state, the next tick selects the same clock phase, client/pet profiles, product movements, and stores a deterministic `tickId` such as `tick-00000407-22b48f46`. NPC movement and background operations do not call Codex.
+Os ticks são determinísticos. Com o mesmo `PETCARE_SIM_SEED` e o mesmo estado de banco, o próximo tick seleciona a mesma fase do relógio, perfis de cliente/animal, movimentos de produto e grava um `tickId` determinístico como `tick-00000407-22b48f46`. Movimentação de NPCs e operações de fundo não chamam Codex.
 
-Human/player actions are explicit controls:
+Ações humanas/de jogador são controles explícitos:
 
 ```bash
 bun run petcare -- ops-action --role owner --action "aprovar entrega de medicamentos" --target-role delivery --message "prioridade alta"
@@ -209,9 +209,9 @@ bun run petcare -- ops-whatsapp-interaction --message "tem ração para cachorro
 bun run petcare -- ops-whatsapp-interaction --message "passo aí às 15h" --chat-id 5511999999999@s.whatsapp.net --display-name Marina
 ```
 
-Those actions are saved as `player_action` events and can route messages to the involved roles.
+Essas ações são salvas como eventos `player_action` e podem rotear mensagens para os papéis envolvidos.
 
-Natural WhatsApp turns also affect the simulation. When `./whatsapp-turn` cannot fully handle a message as a deterministic role command, it records the inbound text as a `player_action` with `source: whatsapp`, inferred actor/target roles, Omni chat metadata, a stable `customerKey`/`spriteSeed`, and journey metadata such as `retail_order`, `vet_visit`, or `adoption`. Product orders can ask for pickup time; the next WhatsApp message with a business-hours time schedules the pickup, decrements inventory, and animates that same customer walking into the store. After-hours times, such as `2am`, stay pending with `outsideBusinessHours` and do not open the store or move stock. Vet requests and adoption screening use the same pattern.
+Turnos naturais de WhatsApp também afetam a simulação. Quando `./whatsapp-turn` não consegue resolver completamente uma mensagem como comando determinístico de papel, ele grava o texto recebido como `player_action` com `source: whatsapp`, papéis inferidos de ator/alvo, metadados do chat Omni, `customerKey`/`spriteSeed` estáveis e metadados de jornada como `retail_order`, `vet_visit` ou `adoption`. Pedidos de produto podem perguntar horário de retirada; a próxima mensagem com horário comercial agenda a retirada, baixa o estoque e anima o mesmo cliente entrando na loja. Horários fora de expediente, como `2am`, ficam pendentes com `outsideBusinessHours` e não abrem a loja nem movem estoque. Pedidos veterinários e triagem de adoção seguem o mesmo padrão.
 
 ## Browser Simulation
 
@@ -238,18 +238,18 @@ Open:
 http://localhost:3000
 ```
 
-The dashboard renders a 2D pixel-art cutaway of a single pet store building with outside road/dock, inside office, retail, clinic, adoption and stock areas, animated pets, a delivery truck, packages, and role-specific characters. It reads the same Postgres simulation state through the Go API, shows the internal day/time clock, closes the store at night, advances deterministic ticks automatically after the visible action chain finishes, and lets a user act as `owner`, `vet`, `clerk`, `delivery`, `pet_owner`, or `pet_adopter`. Open-for-adoption animals stay visible in the adoption area day and night until an approved adoption event removes them.
+O dashboard renderiza uma cena 2D em pixel art de um único prédio de loja para animais de estimação, com área externa, doca, escritório, varejo, clínica, adoção, estoque, animais animados, caminhão de entrega, pacotes e personagens por papel. Ele lê o mesmo estado da simulação em Postgres pela API Go, mostra o relógio interno de dia/hora, fecha a loja à noite, avança ticks determinísticos automaticamente depois que a cadeia de ações visível termina e permite atuar como proprietário, veterinário, atendente, entregador, responsável pelo animal de estimação ou adotante. Animais abertos para adoção ficam visíveis na área de adoção de dia e de noite até que um evento de adoção aprovada os remova.
 
-The simulation logic remains deterministic and server-side; the canvas animation is the live visualization layer. WhatsApp or dashboard player actions are persisted as `player_action` events and become part of the next visible action chain.
+A lógica da simulação permanece determinística e no servidor; a animação em canvas é a camada de visualização ao vivo. Ações de jogador pelo WhatsApp ou dashboard são persistidas como eventos `player_action` e entram na próxima cadeia de ações visível.
 
-Role behavior covered:
+Comportamentos cobertos:
 
-- `owner`: receives reports, finances, accounting signals, hiring/firing and delivery negotiation alerts.
-- `vet`: handles pets under care, medication, surgery, client meetings, schedules, lateness and firing risk.
-- `clerk`: schedule, lateness, cash register and inventory updates.
-- `delivery`: performs restock trips only after owner-approved low-stock alerts, carries packages from truck to stock, and can still be contacted from WhatsApp.
-- `pet_owner`: represents rotating store clients with named pets, budget pressure, vet scheduling when sick, and retail purchases when out of items.
-- `pet_adopter`: adoption screening, vet clearance, pet-count checks and previous-care checks.
+- `owner`: proprietário recebe relatórios, finanças, sinais contábeis, contratação/demissão e alertas de negociação de entrega.
+- `vet`: veterinário cuida dos animais em atendimento, medicação, cirurgia, reuniões com clientes, agenda, atrasos e risco de demissão.
+- `clerk`: atendente lida com escala, atrasos, caixa e atualizações de inventário.
+- `delivery`: entregador faz viagens de reposição apenas após alerta de estoque baixo aprovado pelo proprietário, carrega pacotes do caminhão ao estoque e ainda pode ser acionado pelo WhatsApp.
+- `pet_owner`: representa clientes responsáveis por animais de estimação, com orçamento, agenda veterinária quando o animal fica doente e compras quando faltam itens.
+- `pet_adopter`: adotante passa por triagem de adoção, liberação veterinária, checagem de quantidade de animais de estimação e histórico de cuidado.
 
 ## Genie + Omni + WhatsApp Setup
 
@@ -346,8 +346,8 @@ Both should show `provider: codex`. During a live Omni turn, Genie launches the 
 ## Useful WhatsApp Test Messages
 
 ```text
-Oi, voces tem racao para cachorro adulto sensivel?
-Quais gatos pequenos estao para adocao?
+Oi, vocês têm ração para cachorro adulto sensível?
+Quais gatos pequenos estão para adoção?
 Quero adotar a Luna. Moro em apartamento e ja tive cachorro.
 Meu cachorro esta vomitando e nao come desde ontem.
 Reserva duas areias biodegradaveis para Carla, telefone +5511777777777.
@@ -358,12 +358,12 @@ relatorio financeiro
 simular agora
 sair
 ajuda
-pode falar com o owner sobre agenda?
+pode falar com o proprietário sobre agenda?
 ```
 
-The new WhatsApp number is the main interaction path once paired in Omni. Users can message the number directly, choose a simulation role, receive the activation code, ask for pending work, switch roles, or stop the subscription. The agent routes these simulation commands through `./whatsapp-turn`; if the message is not a simulation command, it falls back to normal pet shop, adoption, reservation, and veterinary tools so the user can talk naturally.
+O novo número de WhatsApp é o caminho principal de interação depois de pareado no Omni. Usuários podem mandar mensagem diretamente para o número, escolher um papel na simulação, receber o código de ativação, consultar pendências, trocar de papel ou encerrar a assinatura. O agente roteia esses comandos de simulação por `./whatsapp-turn`; se a mensagem não for um comando da simulação, ele volta para o atendimento normal da loja, adoção, reserva e ferramentas veterinárias para o usuário conversar naturalmente.
 
-Simulation command replies are labeled. Normal router replies start with `[Assistente]`. When the user explicitly asks for an available role, such as the owner, the deterministic router can answer from that role perspective, for example `[Owner]`, and record a `player_action`. Codex is reserved for natural user-facing conversation when deterministic routing does not handle the message.
+Respostas de comandos da simulação são rotuladas. Respostas normais do roteador começam com `[Assistente]`. Quando o usuário pede explicitamente um papel disponível, como o proprietário, o roteador determinístico pode responder dessa perspectiva, por exemplo `[Proprietário]`, e gravar um `player_action`. Codex fica reservado para conversa natural com o usuário quando o roteamento determinístico não resolve a mensagem.
 
 ## Agent Tool Contract
 

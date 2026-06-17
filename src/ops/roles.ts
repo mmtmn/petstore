@@ -16,10 +16,16 @@ const ROLE_ALIASES: Record<string, OpsRole> = {
   balconista: 'clerk',
   delivery: 'delivery',
   entrega: 'delivery',
+  entregador: 'delivery',
   fornecedor: 'delivery',
   tutor: 'pet_owner',
   pet_owner: 'pet_owner',
   cliente: 'pet_owner',
+  responsavel: 'pet_owner',
+  responsável: 'pet_owner',
+  responsavel_pelo_animal_de_estimacao: 'pet_owner',
+  responsavel_por_animal_de_estimacao: 'pet_owner',
+  animal_de_estimacao: 'pet_owner',
   adotante: 'pet_adopter',
   pet_adopter: 'pet_adopter',
 };
@@ -39,15 +45,15 @@ export function parseOpsRole(value: string | undefined): OpsRole {
 export function roleLabel(role: OpsRole): string {
   switch (role) {
     case 'owner':
-      return 'owner';
+      return 'proprietário';
     case 'vet':
       return 'veterinário';
     case 'clerk':
-      return 'atendente/caixa';
+      return 'atendente';
     case 'delivery':
-      return 'delivery/fornecedor';
+      return 'entregador';
     case 'pet_owner':
-      return 'cliente';
+      return 'responsável pelo animal de estimação';
     case 'pet_adopter':
       return 'adotante';
   }
@@ -64,7 +70,7 @@ export function rolePrefix(role: OpsRole): string {
     case 'delivery':
       return 'DLV';
     case 'pet_owner':
-      return 'TUT';
+      return 'RAE';
     case 'pet_adopter':
       return 'ADT';
   }

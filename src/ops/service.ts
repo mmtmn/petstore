@@ -159,21 +159,21 @@ const PRODUCT_BY_ID = new Map(PRODUCTS.map((product) => [product.id, product]));
 
 const RETAIL_CLIENTS: ClientProfile[] = [
   { name: 'Marina', petName: 'Nina', species: 'dog', breed: 'vira-lata caramelo', productId: 'prod-dog-food-sensitive' },
-  { name: 'Rafael', petName: 'Mingau', species: 'cat', breed: 'siames misto', productId: 'prod-cat-litter' },
+  { name: 'Rafael', petName: 'Mingau', species: 'cat', breed: 'siamês misto', productId: 'prod-cat-litter' },
   { name: 'Bianca', petName: 'Thor', species: 'dog', breed: 'golden retriever', productId: 'prod-flea-combo' },
-  { name: 'Joao', petName: 'Pipoca', species: 'dog', breed: 'poodle', productId: 'prod-toy-rope' },
-  { name: 'Clara', petName: 'Lua', species: 'cat', breed: 'sem raca definida', productId: 'prod-cat-litter' },
+  { name: 'João', petName: 'Pipoca', species: 'dog', breed: 'poodle', productId: 'prod-toy-rope' },
+  { name: 'Clara', petName: 'Lua', species: 'cat', breed: 'sem raça definida', productId: 'prod-cat-litter' },
 ];
 
 const CLINIC_CLIENTS: ClientProfile[] = [
-  { name: 'Aline', petName: 'Toby', species: 'dog', breed: 'shih-tzu', productId: 'prod-medication-post-consult', reason: 'vomito recorrente' },
+  { name: 'Aline', petName: 'Toby', species: 'dog', breed: 'shih-tzu', productId: 'prod-medication-post-consult', reason: 'vômito recorrente' },
   { name: 'Carlos', petName: 'Amora', species: 'cat', breed: 'persa', productId: 'prod-medication-post-consult', reason: 'retorno pós-cirúrgico' },
-  { name: 'Patricia', petName: 'Bolt', species: 'dog', breed: 'border collie', productId: 'prod-medication-post-consult', reason: 'alergia de pele' },
+  { name: 'Patrícia', petName: 'Bolt', species: 'dog', breed: 'border collie', productId: 'prod-medication-post-consult', reason: 'alergia de pele' },
 ];
 
 const ADOPTION_CLIENTS: Array<ClientProfile & { petCount: number; approved: boolean }> = [
-  { name: 'Renata', petName: 'Luna', species: 'cat', breed: 'filhote sem raca definida', productId: 'prod-cat-litter', petCount: 1, approved: true },
-  { name: 'Diego', petName: 'Bento', species: 'dog', breed: 'vira-lata porte medio', productId: 'prod-dog-food-sensitive', petCount: 5, approved: false },
+  { name: 'Renata', petName: 'Luna', species: 'cat', breed: 'filhote sem raça definida', productId: 'prod-cat-litter', petCount: 1, approved: true },
+  { name: 'Diego', petName: 'Bento', species: 'dog', breed: 'vira-lata porte médio', productId: 'prod-dog-food-sensitive', petCount: 5, approved: false },
   { name: 'Sofia', petName: 'Milo', species: 'cat', breed: 'rajado', productId: 'prod-cat-litter', petCount: 0, approved: true },
 ];
 
@@ -252,7 +252,7 @@ function scheduleScenario(clock: SimClock): OpsScenario {
         actorRole: 'owner',
         severity: 'info',
         amountCents: 0,
-        summary: 'Owner chegou antes da equipe, abriu o escritório e revisou caixa e estoque.',
+        summary: 'Proprietário chegou antes da equipe, abriu o escritório e revisou caixa e estoque.',
         metadata: {},
         messages: [
           {
@@ -274,7 +274,7 @@ function scheduleScenario(clock: SimClock): OpsScenario {
         messages: [
           { role: 'vet', title: 'Início de turno', body: 'Prepare sala, agenda e materiais antes da abertura.' },
           { role: 'clerk', title: 'Início de caixa', body: 'Confira troco, prateleiras e reservas antes de abrir a loja.' },
-          { role: 'owner', title: 'Equipe chegou', body: 'Equipe chegou depois do owner. Confirme escala antes da abertura.' },
+          { role: 'owner', title: 'Equipe chegou', body: 'Equipe chegou depois do proprietário. Confirme escala antes da abertura.' },
         ],
       };
     case 'closing':
@@ -299,7 +299,7 @@ function scheduleScenario(clock: SimClock): OpsScenario {
         actorRole: 'owner',
         severity: 'info',
         amountCents: 0,
-        summary: 'Owner foi o último a sair, trancou a loja e deixou o plantão remoto ativo.',
+        summary: 'Proprietário foi o último a sair, trancou a loja e deixou o plantão remoto ativo.',
         metadata: {},
         messages: [
           { role: 'owner', title: 'Loja trancada', body: 'Você saiu por último. O WhatsApp continua recebendo mensagens para o próximo expediente.' },
@@ -325,7 +325,7 @@ function scheduleScenario(clock: SimClock): OpsScenario {
         actorRole: 'owner',
         severity: 'info',
         amountCents: 0,
-        summary: 'Loja aberta com owner monitorando caixa, equipe, agenda e nível de estoque.',
+        summary: 'Loja aberta com proprietário monitorando caixa, equipe, agenda e nível de estoque.',
         metadata: {},
         messages: [
           { role: 'owner', title: 'Loja aberta', body: 'Acompanhe vendas, clínica, adoção e sinais de estoque baixo ao longo do expediente.' },
@@ -380,7 +380,7 @@ function retailScenario(tickNumber: number, seed: string, stock: Map<string, num
 
 function clinicScenario(tickNumber: number, seed: string): OpsScenario {
   const client = pickDeterministic(CLINIC_CLIENTS, seed, tickNumber, 2);
-  const surgery = client.reason?.includes('cirurgico') ?? false;
+  const surgery = client.reason?.includes('cirúrgico') ?? client.reason?.includes('cirurgico') ?? false;
   return {
     kind: surgery ? 'vet_surgery' : 'vet_consult',
     group: 'clinic',
@@ -409,7 +409,7 @@ function clinicScenario(tickNumber: number, seed: string): OpsScenario {
       {
         role: 'vet',
         title: surgery ? 'Procedimento clínico' : 'Consulta prioritária',
-        body: `${client.petName} chegou para ${client.reason}. Registre conduta, medicacao e retorno.`,
+        body: `${client.petName} chegou para ${client.reason}. Registre conduta, medicação e retorno.`,
       },
       {
         role: 'clerk',
@@ -435,7 +435,7 @@ function adoptionScenario(tickNumber: number, seed: string): OpsScenario {
     amountCents: client.approved ? 9000 : 0,
     summary: client.approved
       ? `${client.name} foi aprovado para adotar ${client.petName}, ${client.species === 'dog' ? 'cão' : 'gato'} ${client.breed}.`
-      : `${client.name} teve adoção de ${client.petName} pausada por critério de cuidado e quantidade de pets.`,
+      : `${client.name} teve adoção de ${client.petName} pausada por critério de cuidado e quantidade de animais de estimação.`,
     metadata: {
       clientName: client.name,
       petName: client.petName,
@@ -476,7 +476,7 @@ function restockScenarios(product: Product, currentQty: number): OpsScenario[] {
       actorRole: 'owner',
       severity: 'warning',
       amountCents: 0,
-      summary: `Owner identificou estoque baixo de ${product.name} (${currentQty} un.) e autorizou reposição.`,
+      summary: `Proprietário identificou estoque baixo de ${product.name} (${currentQty} un.) e autorizou reposição.`,
       metadata: {
         productId: product.id,
         product: product.name,
@@ -493,7 +493,7 @@ function restockScenarios(product: Product, currentQty: number): OpsScenario[] {
         {
           role: 'clerk',
           title: 'Reposição autorizada',
-          body: `Prepare recebimento de ${product.name}; o owner autorizou compra por estoque baixo.`,
+          body: `Prepare recebimento de ${product.name}; o proprietário autorizou compra por estoque baixo.`,
         },
       ],
     },
@@ -503,7 +503,7 @@ function restockScenarios(product: Product, currentQty: number): OpsScenario[] {
       actorRole: 'delivery',
       severity: 'info',
       amountCents: -product.reorderCostCents,
-      summary: `Delivery trouxe ${deliveryQty} unidades de ${product.name} para recompor estoque.`,
+      summary: `Entregador trouxe ${deliveryQty} unidades de ${product.name} para recompor estoque.`,
       metadata: {
         productId: product.id,
         product: product.name,
@@ -536,12 +536,12 @@ function restockScenarios(product: Product, currentQty: number): OpsScenario[] {
 }
 
 const DEMO_ROLES: Array<{ role: OpsRole; displayName: string }> = [
-  { role: 'owner', displayName: 'Owner Demo' },
-  { role: 'vet', displayName: 'Vet Demo' },
-  { role: 'clerk', displayName: 'Clerk Demo' },
-  { role: 'delivery', displayName: 'Delivery Demo' },
-  { role: 'pet_owner', displayName: 'Cliente Demo' },
-  { role: 'pet_adopter', displayName: 'Adotante Demo' },
+  { role: 'owner', displayName: 'Proprietário' },
+  { role: 'vet', displayName: 'Veterinário' },
+  { role: 'clerk', displayName: 'Atendente' },
+  { role: 'delivery', displayName: 'Entregador' },
+  { role: 'pet_owner', displayName: 'Responsável pelo animal de estimação' },
+  { role: 'pet_adopter', displayName: 'Adotante' },
 ];
 
 function stableHash(value: string): number {
@@ -577,15 +577,15 @@ function normalizeText(value: string): string {
 }
 
 function findActivationCode(message: string): string | null {
-  return message.toUpperCase().match(/\b(?:OWN|VET|CLK|DLV|TUT|ADT)-[A-Z0-9]{6}\b/)?.[0] ?? null;
+  return message.toUpperCase().match(/\b(?:OWN|VET|CLK|DLV|TUT|RAE|ADT)-[A-Z0-9]{6}\b/)?.[0] ?? null;
 }
 
 function detectRole(message: string): OpsRole | null {
   for (const token of ['owner', 'dono', 'proprietario']) if (message.includes(token)) return 'owner';
   for (const token of ['vet', 'veterinario', 'veterinaria']) if (message.includes(token)) return 'vet';
   for (const token of ['clerk', 'caixa', 'atendente', 'balconista']) if (message.includes(token)) return 'clerk';
-  for (const token of ['delivery', 'entrega', 'fornecedor']) if (message.includes(token)) return 'delivery';
-  for (const token of ['pet_owner', 'tutor', 'cliente']) if (message.includes(token)) return 'pet_owner';
+  for (const token of ['delivery', 'entrega', 'entregador', 'fornecedor']) if (message.includes(token)) return 'delivery';
+  for (const token of ['pet_owner', 'tutor', 'cliente', 'responsavel', 'animal de estimacao']) if (message.includes(token)) return 'pet_owner';
   for (const token of ['pet_adopter', 'adotante', 'adotar']) if (message.includes(token)) return 'pet_adopter';
   return null;
 }
@@ -909,14 +909,14 @@ function inferWhatsAppSimulationRoute(
 }
 
 function roleOptionsText(): string {
-  return 'owner, vet, clerk, delivery, cliente ou adotante';
+  return 'proprietário, veterinário, atendente, entregador, responsável pelo animal de estimação ou adotante';
 }
 
 function formatRoleIntro(subscription: RoleSubscription, verb = 'ativado'): string {
   return [
     `Pronto. Este WhatsApp foi ${verb} como ${roleLabel(subscription.role)}.`,
     `Código de roteamento: ${subscription.activationCode}.`,
-    'Comandos úteis: "status", "inbox", "relatório" se você for owner, "simular agora", "trocar para vet" ou "sair".',
+    'Comandos úteis: "status", "inbox", "relatório" se você for proprietário, "simular agora", "trocar para veterinário" ou "sair".',
     'Você também pode mandar perguntas normais sobre produtos, adoção ou veterinária; quando não for comando da simulação, eu sigo como concierge da loja.',
   ].join('\n');
 }
@@ -924,7 +924,7 @@ function formatRoleIntro(subscription: RoleSubscription, verb = 'ativado'): stri
 function formatHelpReply(): string {
   return [
     'Esta conversa controla a simulação da PetCare e também funciona como atendimento da loja.',
-    `Para entrar na simulação, envie "quero ser owner", "quero ser vet", "quero ser clerk", "quero ser delivery", "quero ser cliente" ou "quero ser adotante". Papéis: ${roleOptionsText()}.`,
+    `Para entrar na simulação, envie "quero ser proprietário", "quero ser veterinário", "quero ser atendente", "quero ser entregador", "quero ser responsável pelo animal de estimação" ou "quero ser adotante". Papéis: ${roleOptionsText()}.`,
     'Depois use "status" para ver seu papel, "inbox" para ler tarefas, "simular agora" para gerar eventos, "relatório financeiro" para ver a loja, "trocar para ..." para mudar e "sair" para parar.',
     'Fora desses comandos, pode conversar normalmente: estoque, reserva de produtos, triagem veterinária, consultas e adoção.',
   ].join('\n');
@@ -934,7 +934,7 @@ function formatStatusReply(subscription: RoleSubscription | null): string {
   if (!subscription) {
     return [
       'Este WhatsApp ainda não tem papel ativo na simulação.',
-      'Envie "quero ser owner", "quero ser vet", "quero ser clerk", "quero ser delivery", "quero ser cliente" ou "quero ser adotante".',
+      'Envie "quero ser proprietário", "quero ser veterinário", "quero ser atendente", "quero ser entregador", "quero ser responsável pelo animal de estimação" ou "quero ser adotante".',
       'Se preferir, pode simplesmente fazer uma pergunta normal sobre a loja.',
     ].join('\n');
   }
@@ -1297,7 +1297,7 @@ export class OpsService {
           handled: true,
           action: 'stop_role',
           subscription: null,
-          reply: `[Assistente]\nEste WhatsApp ainda não tem papel ativo para desativar. Envie "quero ser owner" ou outro papel (${roleOptionsText()}) para entrar na simulação.`,
+          reply: `[Assistente]\nEste WhatsApp ainda não tem papel ativo para desativar. Envie "quero ser proprietário" ou outro papel (${roleOptionsText()}) para entrar na simulação.`,
         };
       }
       const subscription = await this.stopRole(context);
@@ -1305,7 +1305,7 @@ export class OpsService {
         handled: true,
         action: 'stop_role',
         subscription,
-        reply: `[Assistente]\nPapel ${roleLabel(subscription.role)} desativado para este WhatsApp. Envie "quero ser owner" ou outro papel quando quiser voltar.`,
+        reply: `[Assistente]\nPapel ${roleLabel(subscription.role)} desativado para este WhatsApp. Envie "quero ser proprietário" ou outro papel quando quiser voltar.`,
       };
     }
 
@@ -1336,20 +1336,20 @@ export class OpsService {
         return {
           handled: true,
           action: 'role_proxy',
-        reply: '[Assistente]\nO owner não está disponível agora. Posso registrar a demanda para o próximo horário ou ajudar com outro papel.',
+          reply: '[Assistente]\nO proprietário não está disponível agora. Posso registrar a demanda para o próximo horário ou ajudar com outro papel.',
         };
       }
       const action = await this.recordPlayerAction({
         role: 'owner',
-        actorName: 'Owner',
-        action: 'checagem de agenda e priorizacao operacional',
+        actorName: 'Proprietário',
+        action: 'checagem de agenda e priorização operacional',
         message,
         targetRole: 'clerk',
       });
       return {
         handled: true,
         action: 'role_proxy',
-        reply: `[Owner]\nEstou disponível agora. Registrei uma ação determinística para checar agenda, caixa e prioridade operacional. Evento ${action.event.id}.`,
+        reply: `[Proprietário]\nEstou disponível agora. Registrei uma ação determinística para checar agenda, caixa e prioridade operacional. Evento ${action.event.id}.`,
       };
     }
 
@@ -1397,7 +1397,7 @@ export class OpsService {
     return {
       handled: false,
       action: 'unknown',
-      reply: 'Não identifiquei um comando da simulação. Envie "ajuda" para ver os comandos ou faça uma pergunta normal sobre pet shop, adoção ou veterinária.',
+      reply: 'Não identifiquei um comando da simulação. Envie "ajuda" para ver os comandos ou faça uma pergunta normal sobre loja, adoção ou veterinária.',
       simulationEvent: simulation.event,
       messages: simulation.messages,
     };
@@ -1475,7 +1475,7 @@ export class OpsService {
         await this.store.createRoleMessage({
           subscription: owner,
           routingCode: owner.activationCode,
-          title: 'Relatorio financeiro automatico',
+          title: 'Relatório financeiro automático',
           body: `[${owner.activationCode}] Receita ${formatCents(report.revenueCents)}, despesas ${formatCents(
             Math.abs(report.expenseCents),
           )}, resultado ${formatCents(report.netCents)}. Eventos: ${report.eventCount}. Atrasos: ${report.lateStaffEvents}.`,

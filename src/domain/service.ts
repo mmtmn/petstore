@@ -98,11 +98,11 @@ export class PetcareService {
     if (!pet) throw new Error(`Pet not found after lead creation: ${input.petId}`);
     const notification = this.repo.createNotification({
       audience: 'adoption',
-      title: `Novo interessado em adocao: ${pet.name}`,
-      body: `${input.guardianName} (${input.phone}) quer adotar ${pet.name}. Moradia: ${input.housing}. Experiencia: ${input.experience}.`,
+      title: `Novo interessado em adoção: ${pet.name}`,
+      body: `${input.guardianName} (${input.phone}) quer adotar ${pet.name}. Moradia: ${input.housing}. Experiência: ${input.experience}.`,
       priority: 'routine',
     });
-    this.repo.recordInteraction(input.phone, 'internal', `Lead de adocao criado: ${lead.id}`, {
+    this.repo.recordInteraction(input.phone, 'internal', `Lead de adoção criado: ${lead.id}`, {
       leadId: lead.id,
       petId: pet.id,
     });

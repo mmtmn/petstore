@@ -58,7 +58,7 @@ function metadataHint(event: OpsEvent): string {
   const stockDelta = event.metadata.stockDelta;
   const parts = [
     typeof product === 'string' ? product : undefined,
-    typeof pet === 'string' ? `pet ${pet}` : undefined,
+    typeof pet === 'string' ? `animal ${pet}` : undefined,
     typeof route === 'string' ? `rota ${route}` : undefined,
     typeof stockDelta === 'number' ? `estoque ${stockDelta > 0 ? '+' : ''}${stockDelta}` : undefined,
   ].filter(Boolean);

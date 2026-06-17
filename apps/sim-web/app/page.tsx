@@ -91,11 +91,11 @@ const API_URL = process.env.NEXT_PUBLIC_SIM_API_URL ?? 'http://localhost:8790';
 const roles: Role[] = ['owner', 'vet', 'clerk', 'delivery', 'pet_owner', 'pet_adopter'];
 
 const labels: Record<Role, string> = {
-  owner: 'Owner',
-  vet: 'Vet',
-  clerk: 'Clerk',
-  delivery: 'Delivery',
-  pet_owner: 'Cliente',
+  owner: 'Proprietário',
+  vet: 'Veterinário',
+  clerk: 'Atendente',
+  delivery: 'Entregador',
+  pet_owner: 'Responsável pelo animal de estimação',
   pet_adopter: 'Adotante',
 };
 
@@ -120,21 +120,21 @@ const profileInfo: Record<Role, { title: string; schedule: string; focus: string
   },
   delivery: {
     title: 'Fornecedor e entrega',
-    schedule: 'Entra sob demanda quando o owner autoriza reposição por estoque baixo.',
+    schedule: 'Entra sob demanda quando o proprietário autoriza reposição por estoque baixo.',
     focus: 'Negocia entrega, dirige até a loja, descarrega pacotes e pode atrasar.',
     notes: ['Não aparece quando não há entrega ativa.', 'Reposição só acontece após consumo real de estoque.', 'Custos entram no caixa da loja.'],
   },
   pet_owner: {
-    title: 'Cliente com pet',
+    title: 'Responsável pelo animal de estimação',
     schedule: 'Aparece durante compras, retiradas agendadas ou visitas veterinárias.',
-    focus: 'Compra produtos, agenda consulta e acompanha o próprio pet.',
+    focus: 'Compra produtos, agenda consulta e acompanha o próprio animal de estimação.',
     notes: ['WhatsApp cria uma identidade estável por telefone.', 'Horários fora do expediente ficam pendentes.', 'O mesmo cliente mantém a mesma aparência no mapa.'],
   },
   pet_adopter: {
     title: 'Adotante',
     schedule: 'Participa de triagem e visita a área de adoção quando há processo ativo.',
-    focus: 'Escolhe pet, passa por avaliação do vet e recebe aprovação ou recusa.',
-    notes: ['Animais ficam visíveis até serem adotados.', 'Critérios consideram quantidade de pets e histórico de cuidado.', 'Processos aprovados geram receita simbólica de adoção.'],
+    focus: 'Escolhe um animal de estimação, passa por avaliação do veterinário e recebe aprovação ou recusa.',
+    notes: ['Animais ficam visíveis até serem adotados.', 'Critérios consideram quantidade de animais de estimação e histórico de cuidado.', 'Processos aprovados geram receita simbólica de adoção.'],
   },
 };
 
@@ -144,6 +144,17 @@ function money(cents: number): string {
 
 function roleLabel(role: Role): string {
   return labels[role];
+}
+
+function displayNameForRole(rawName: string | undefined, role: Role): string {
+  const clean = rawName?.replace(/\s+Demo$/i, '').trim();
+  if (!clean) return roleLabel(role);
+  if (role === 'pet_owner' && /^(tutor|cliente|pet owner|responsável|responsavel)$/i.test(clean)) return 'Responsável pelo animal de estimação';
+  if (role === 'owner' && /^owner$/i.test(clean)) return 'Proprietário';
+  if (role === 'vet' && /^vet$/i.test(clean)) return 'Veterinário';
+  if (role === 'clerk' && /^clerk$/i.test(clean)) return 'Atendente';
+  if (role === 'delivery' && /^delivery$/i.test(clean)) return 'Entregador';
+  return clean;
 }
 
 function messageBody(body: string): string {
@@ -161,7 +172,13 @@ function eventMatchesRole(event: EventItem, role: Role): boolean {
 
 function eventGroup(event: EventItem): string {
   const group = event.metadata.group;
-  return typeof group === 'string' ? group.replace('_', '/') : 'manual';
+  if (group === 'manual') return 'interação humana';
+  if (group === 'retail_inventory') return 'loja e estoque';
+  if (group === 'clinic') return 'clínica';
+  if (group === 'adoption') return 'adoção';
+  if (group === 'delivery_ops') return 'entrega';
+  if (group === 'schedule') return 'rotina';
+  return 'manual';
 }
 
 function statusText(status: string): string {
@@ -295,7 +312,7 @@ export default function Home() {
             <div className="profile-list">
               {roles.map((role) => {
                 const actor = state?.actors.find((item) => item.role === role);
-                const name = actor?.name && actor.name !== roleLabel(role) ? actor.name : roleLabel(role);
+                const name = displayNameForRole(actor?.name, role);
                 return (
                   <button type="button" className="profile-button" key={role} onClick={() => setSelectedProfile(role)}>
                     <span>
@@ -317,13 +334,13 @@ export default function Home() {
             aria-modal="true"
             className="profile-modal"
             role="dialog"
-            aria-label={`Perfil de ${selectedActor?.name ?? roleLabel(selectedProfile)}`}
+            aria-label={`Perfil de ${displayNameForRole(selectedActor?.name, selectedProfile)}`}
             onClick={(event) => event.stopPropagation()}
           >
             <header>
               <div>
                 <p className="eyebrow">{profileInfo[selectedProfile].title}</p>
-                <h2>{selectedActor?.name ?? roleLabel(selectedProfile)}</h2>
+                <h2>{displayNameForRole(selectedActor?.name, selectedProfile)}</h2>
               </div>
               <button type="button" className="icon-button" aria-label="Fechar" onClick={() => setSelectedProfile(null)}>
                 ×

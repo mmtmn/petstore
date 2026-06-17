@@ -1,7 +1,7 @@
 import type { Priority, TriageResult } from './types';
 
 const DISCLAIMER =
-  'Esta triagem nao substitui avaliacao veterinaria. Em sinais graves ou piora rapida, procure atendimento emergencial imediatamente.';
+  'Esta triagem não substitui avaliação veterinária. Em sinais graves ou piora rápida, procure atendimento emergencial imediatamente.';
 
 const EMERGENCY_PATTERNS = [
   /dificuldade (para )?respirar/i,
@@ -47,9 +47,9 @@ export function triageSymptoms(description: string): TriageResult {
   if (text.length < 3) {
     return {
       priority: 'routine',
-      summary: 'Descricao insuficiente para triagem automatica.',
+      summary: 'Descrição insuficiente para triagem automática.',
       redFlags: [],
-      recommendedAction: 'Pedir mais detalhes: especie, idade, sintomas, duracao e se houve ingestao de algo incomum.',
+      recommendedAction: 'Pedir mais detalhes: espécie, idade, sintomas, duração e se houve ingestão de algo incomum.',
       disclaimer: DISCLAIMER,
     };
   }
@@ -61,10 +61,10 @@ export function triageSymptoms(description: string): TriageResult {
   if (priority === 'emergency') {
     return {
       priority,
-      summary: 'Foram identificados sinais compativeis com emergencia veterinaria.',
+      summary: 'Foram identificados sinais compatíveis com emergência veterinária.',
       redFlags: emergencyMatches,
       recommendedAction:
-        'Orientar atendimento emergencial agora. Nao aguardar horario comercial; avisar a equipe veterinaria imediatamente.',
+        'Orientar atendimento emergencial agora. Não aguardar horário comercial; avisar a equipe veterinária imediatamente.',
       disclaimer: DISCLAIMER,
     };
   }
@@ -72,20 +72,20 @@ export function triageSymptoms(description: string): TriageResult {
   if (priority === 'urgent') {
     return {
       priority,
-      summary: 'Foram identificados sinais que merecem atendimento veterinario prioritario.',
+      summary: 'Foram identificados sinais que merecem atendimento veterinário prioritário.',
       redFlags: urgentMatches,
       recommendedAction:
-        'Oferecer encaixe no mesmo dia ou proximo horario disponivel. Se houver piora, tratar como emergencia.',
+        'Oferecer encaixe no mesmo dia ou próximo horário disponível. Se houver piora, tratar como emergência.',
       disclaimer: DISCLAIMER,
     };
   }
 
   return {
     priority,
-    summary: 'Nao foram detectados sinais criticos nas regras de triagem.',
+    summary: 'Não foram detectados sinais críticos nas regras de triagem.',
     redFlags: [],
     recommendedAction:
-      'Agendar consulta de rotina e coletar detalhes adicionais antes de confirmar o horario.',
+      'Agendar consulta de rotina e coletar detalhes adicionais antes de confirmar o horário.',
     disclaimer: DISCLAIMER,
   };
 }
