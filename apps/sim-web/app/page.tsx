@@ -220,6 +220,33 @@ async function post(path: string, body?: unknown): Promise<void> {
   if (!response.ok) throw new Error(await response.text());
 }
 
+function normalizeState(raw: Partial<SimState> | null): SimState {
+  return {
+    report: raw?.report ?? {
+      revenueCents: 0,
+      expenseCents: 0,
+      netCents: 0,
+      eventCount: 0,
+      lateStaffEvents: 0,
+      openMessages: 0,
+    },
+    events: Array.isArray(raw?.events) ? raw.events : [],
+    messages: Array.isArray(raw?.messages) ? raw.messages : [],
+    subscriptions: Array.isArray(raw?.subscriptions) ? raw.subscriptions : [],
+    actors: Array.isArray(raw?.actors) ? raw.actors : [],
+    inventory: Array.isArray(raw?.inventory) ? raw.inventory : [],
+    clock: raw?.clock ?? {
+      day: 1,
+      hour: 7,
+      minute: 0,
+      label: '07:00',
+      phase: 'sincronizando',
+      storeOpen: false,
+    },
+    generatedAt: raw?.generatedAt ?? new Date(0).toISOString(),
+  };
+}
+
 export default function Home() {
   const [state, setState] = useState<SimState | null>(null);
   const [selectedProfile, setSelectedProfile] = useState<Role | null>(null);
@@ -229,7 +256,7 @@ export default function Home() {
   async function load() {
     const response = await fetch(`${API_URL}/api/state?limit=40`, { cache: 'no-store' });
     if (!response.ok) throw new Error(await response.text());
-    setState((await response.json()) as SimState);
+    setState(normalizeState((await response.json()) as Partial<SimState> | null));
   }
 
   useEffect(() => {

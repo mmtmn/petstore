@@ -324,7 +324,7 @@ func (s *server) events(ctx context.Context, limit int) ([]opsEvent, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []opsEvent
+	items := make([]opsEvent, 0)
 	for rows.Next() {
 		var item opsEvent
 		var raw []byte
@@ -348,7 +348,7 @@ func (s *server) messages(ctx context.Context, limit int) ([]roleMessage, error)
 		return nil, err
 	}
 	defer rows.Close()
-	var items []roleMessage
+	items := make([]roleMessage, 0)
 	for rows.Next() {
 		var item roleMessage
 		if err := rows.Scan(&item.ID, &item.Role, &item.Title, &item.Body, &item.Status, &item.EventID, &item.CreatedAt, &item.RoutingCode); err != nil {
@@ -369,7 +369,7 @@ func (s *server) subscriptions(ctx context.Context) ([]subscription, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []subscription
+	items := make([]subscription, 0)
 	for rows.Next() {
 		var item subscription
 		if err := rows.Scan(&item.ID, &item.Role, &item.DisplayName, &item.WhatsAppChatID, &item.Status, &item.ActivationCode, &item.UpdatedAt); err != nil {
