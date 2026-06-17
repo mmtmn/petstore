@@ -260,6 +260,14 @@ function taskTitleForEvent(event: EventItem, role: Role): string {
     return 'Autorizar reposição';
   }
   if (event.metadata.group === 'manual') return 'Interação pelo WhatsApp';
+  if (event.metadata.group === 'schedule') {
+    if (event.kind === 'owner_arrival') return 'Abertura do proprietário';
+    if (event.kind === 'staff_arrival') return role === 'owner' ? 'Conferir chegada da equipe' : 'Preparar início de turno';
+    if (event.kind === 'store_closing') return 'Fechamento operacional';
+    if (event.kind === 'owner_departure') return 'Ativar plantão remoto';
+    if (event.kind === 'store_closed') return 'Plantão de WhatsApp';
+    if (event.kind === 'store_open') return 'Monitorar operação aberta';
+  }
   return statusText(String(event.metadata.group ?? 'schedule'));
 }
 
