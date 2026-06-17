@@ -32,6 +32,7 @@ Usage:
   bun run petcare -- ops-snapshot [--limit 12]
   bun run petcare -- ops-demo-roles [--instance-id local-watch]
   bun run petcare -- ops-action --role owner --action "aprovar entrega" [--target-role clerk] [--message texto]
+  bun run petcare -- ops-whatsapp-interaction --message "tem racao?" [--chat-id wa-chat]
   bun run petcare -- owner-report
   bun run petcare -- ops-adjustment --amount-cents 9500000 --summary "Aporte inicial do owner"
   bun run petcare -- role-code --role owner --display-name Thiago --phone +5511999999999
@@ -248,6 +249,12 @@ try {
           ...(targetRole && { targetRole: parseOpsRole(targetRole) }),
         }),
       );
+      break;
+    }
+
+    case 'ops-whatsapp-interaction': {
+      await opsService().migrate();
+      json(await opsService().recordWhatsAppInteraction(flag(flags, 'message') ?? '', roleContext()));
       break;
     }
 

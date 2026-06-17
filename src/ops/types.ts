@@ -63,6 +63,7 @@ export interface RoleContext {
   instanceId?: string | undefined;
   displayName?: string | undefined;
   phone?: string | undefined;
+  messageId?: string | undefined;
 }
 
 export interface OpsTickResult {

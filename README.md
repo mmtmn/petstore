@@ -205,9 +205,12 @@ Human/player actions are explicit controls:
 
 ```bash
 bun run petcare -- ops-action --role owner --action "aprovar entrega de medicamentos" --target-role delivery --message "prioridade alta"
+bun run petcare -- ops-whatsapp-interaction --message "tem racao para cachorro?" --chat-id 5511999999999@s.whatsapp.net --display-name Marina
 ```
 
 Those actions are saved as `player_action` events and can route messages to the involved roles.
+
+Natural WhatsApp turns also affect the simulation. When `./whatsapp-turn` cannot fully handle a message as a deterministic role command, it records the inbound text as a `player_action` with `source: whatsapp`, inferred actor/target roles, Omni chat metadata, and then returns `handled: false` so Codex can still answer the user naturally. The browser dashboard sees that manual event as the latest chain and temporarily diverts from the deterministic NPC cycle.
 
 ## Browser Simulation
 
@@ -380,7 +383,7 @@ Examples the agent can run inside a turn:
 ./petcare-tool ops-adjustment --amount-cents 9500000 --summary "Aporte inicial do owner"
 ```
 
-In an Omni turn, the agent first runs `./whatsapp-turn`. If that helper returns `handled: true`, the turn is already closed. If it returns `handled: false`, the agent uses the domain tools and sends one final answer with `omni done "..."`.
+In an Omni turn, the agent first runs `./whatsapp-turn`. If that helper returns `handled: true`, the turn is already closed. If it returns `handled: false`, the helper has already inserted the WhatsApp input into the simulation when it returns `simulationEvent`; the agent then uses the domain tools and sends one final answer with `omni done "..."`.
 
 ## Adaptation Notes
 

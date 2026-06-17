@@ -578,6 +578,72 @@ function detectRole(message: string): OpsRole | null {
   return null;
 }
 
+function hasAny(message: string, tokens: string[]): boolean {
+  return tokens.some((token) => message.includes(token));
+}
+
+function inferWhatsAppSimulationRoute(
+  normalized: string,
+  currentRole: OpsRole | null | undefined,
+): { role: OpsRole; targetRole: OpsRole; action: string; reason: string } {
+  const mentionedRole = detectRole(normalized);
+  const role =
+    currentRole ??
+    (hasAny(normalized, ['adotar', 'adocao', 'adotante']) ? 'pet_adopter' : hasAny(normalized, ['entrega', 'fornecedor', 'delivery']) ? 'delivery' : 'pet_owner');
+
+  if (mentionedRole && mentionedRole !== role) {
+    return {
+      role,
+      targetRole: mentionedRole,
+      action: `mensagem de WhatsApp para ${roleLabel(mentionedRole)}`,
+      reason: 'mentioned_role',
+    };
+  }
+
+  if (hasAny(normalized, ['vomit', 'vomito', 'vomitando', 'diarreia', 'sangue', 'dor', 'cirurgia', 'consulta', 'veterinario', 'veterinaria', 'medicacao'])) {
+    return {
+      role,
+      targetRole: 'vet',
+      action: 'pedido veterinario via WhatsApp',
+      reason: 'veterinary_need',
+    };
+  }
+
+  if (hasAny(normalized, ['adotar', 'adocao', 'adotante', 'filhote', 'resgate'])) {
+    return {
+      role: currentRole ?? 'pet_adopter',
+      targetRole: 'vet',
+      action: 'pedido de adocao via WhatsApp',
+      reason: 'adoption_need',
+    };
+  }
+
+  if (hasAny(normalized, ['racao', 'areia', 'brinquedo', 'antipulgas', 'feno', 'comprar', 'tem ', 'reserva', 'reservar', 'estoque', 'produto'])) {
+    return {
+      role,
+      targetRole: 'clerk',
+      action: 'pedido de produto via WhatsApp',
+      reason: 'retail_need',
+    };
+  }
+
+  if (hasAny(normalized, ['financeiro', 'relatorio', 'caixa', 'contabilidade', 'escala', 'contratar', 'demitir'])) {
+    return {
+      role,
+      targetRole: 'owner',
+      action: 'pedido operacional via WhatsApp',
+      reason: 'owner_ops_need',
+    };
+  }
+
+  return {
+    role,
+    targetRole: role === 'owner' ? 'clerk' : 'owner',
+    action: 'mensagem livre de WhatsApp entrou na simulacao',
+    reason: 'general_message',
+  };
+}
+
 function roleOptionsText(): string {
   return 'owner, vet, clerk, delivery, cliente ou adotante';
 }
@@ -657,6 +723,7 @@ export interface OpsMessageReply {
   messages?: OpsRoleMessage[];
   report?: OwnerReport;
   tick?: OpsTickResult;
+  simulationEvent?: OpsEvent;
 }
 
 export function generateActivationCode(role: OpsRole): string {
@@ -799,6 +866,7 @@ export class OpsService {
     actorName?: string;
     message?: string;
     targetRole?: OpsRole;
+    metadata?: Record<string, unknown>;
   }): Promise<{ event: OpsEvent; messages: OpsRoleMessage[] }> {
     const cleanAction = input.action.trim() || 'acao do jogador';
     const event = await this.store.createEvent({
@@ -810,9 +878,11 @@ export class OpsService {
       summary: `${roleLabel(input.role)} executou: ${cleanAction}.`,
       metadata: {
         source: 'human_player',
+        group: 'manual',
         action: cleanAction,
         message: input.message?.trim() ?? '',
         ...(input.targetRole && { targetRole: input.targetRole }),
+        ...input.metadata,
       },
     });
 
@@ -839,6 +909,36 @@ export class OpsService {
     }
 
     return { event, messages };
+  }
+
+  async recordWhatsAppInteraction(message: string, context: RoleContext = contextFromEnv()): Promise<{ event: OpsEvent; messages: OpsRoleMessage[] }> {
+    const cleanMessage = message.trim();
+    const normalized = normalizeText(cleanMessage);
+    const recent = context.messageId ? await this.store.listRecentEvents(50) : [];
+    const existing = recent.find((event) => event.kind === 'player_action' && event.metadata.whatsappMessageId === context.messageId);
+    if (existing) return { event: existing, messages: [] };
+
+    const subscription = context.chatId ? await this.store.findSubscriptionByChat(context.chatId) : null;
+    const inferred = inferWhatsAppSimulationRoute(normalized, subscription?.role);
+    const displayName = context.displayName?.trim() || subscription?.displayName?.trim() || roleLabel(inferred.role);
+    return this.recordPlayerAction({
+      role: inferred.role,
+      actorName: displayName,
+      action: inferred.action,
+      message: cleanMessage,
+      targetRole: inferred.targetRole,
+      metadata: {
+        source: 'whatsapp',
+        channel: 'whatsapp',
+        clientName: displayName,
+        whatsappMessageId: context.messageId ?? '',
+        whatsappChatId: context.chatId ?? '',
+        whatsappInstanceId: context.instanceId ?? '',
+        phone: context.phone ?? '',
+        routeReason: inferred.reason,
+        awaitingCodexResponse: 1,
+      },
+    });
   }
 
   async recentEvents(limit = 20): Promise<OpsEvent[]> {
@@ -1009,10 +1109,13 @@ export class OpsService {
       };
     }
 
+    const simulation = await this.recordWhatsAppInteraction(message, context);
     return {
       handled: false,
       action: 'unknown',
       reply: 'Nao identifiquei um comando da simulacao. Envie "ajuda" para ver os comandos ou faca uma pergunta normal sobre pet shop, adocao ou veterinaria.',
+      simulationEvent: simulation.event,
+      messages: simulation.messages,
     };
   }
 

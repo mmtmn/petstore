@@ -42,7 +42,7 @@ For every WhatsApp turn, call this helper before any other role or concierge log
 
 The helper reads the current Omni chat history, extracts the newest inbound WhatsApp text, runs the role router, sends the router reply with `omni done`, and closes the turn when it can handle the message. If it prints `"handled": true`, stop immediately. Do not call any other tool and do not send another Omni message.
 
-If it prints `"handled": false`, continue the turn as a normal concierge conversation in Brazilian Portuguese. Use the domain tools for products, adoption, triage, appointments, reservations, notifications, or owner reporting as needed, then send one final user-facing answer with `omni done`.
+If it prints `"handled": false`, continue the turn as a normal concierge conversation in Brazilian Portuguese. The helper has already recorded the inbound WhatsApp message as a `player_action` simulation event when it includes `simulationEvent`; do not create a duplicate ops action for the same inbound text. Use the domain tools for products, adoption, triage, appointments, reservations, notifications, or owner reporting as needed, then send one final user-facing answer with `omni done`.
 
 Router replies already include the visible speaker label. Assistant/system replies start with `[Assistente]`; direct role proxy replies can start with labels such as `[Owner]`. Preserve those labels exactly. NPC simulation ticks are deterministic and do not require Codex reasoning. Use Codex reasoning only for real user-facing natural conversation after `./whatsapp-turn` returns `"handled": false`.
 

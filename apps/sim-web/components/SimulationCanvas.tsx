@@ -241,6 +241,7 @@ function chainTitle(event: EventItem): string {
       if (event.kind === 'adopter_rejected') return 'Adocao pausada';
       return 'Triagem de adocao';
     case 'manual':
+      if (event.metadata.source === 'whatsapp') return 'WhatsApp interagiu com a loja';
       return 'Interacao humana';
   }
 }
@@ -250,7 +251,12 @@ function buildActionChain(state: SimState | null): ActionChain {
     return { key: 'empty', label: 'aguardando eventos', steps: [], totalMs: STEP_MS };
   }
 
-  const latest = state.events[0];
+  const recentWhatsAppEvent = state.events.find((event) => {
+    if (event.kind !== 'player_action' || event.metadata.source !== 'whatsapp') return false;
+    const ageMs = Date.now() - Date.parse(event.createdAt);
+    return Number.isFinite(ageMs) && ageMs < 45_000;
+  });
+  const latest = recentWhatsAppEvent ?? state.events[0];
   const latestTick = eventTickId(latest);
   const selected = latestTick ? state.events.filter((event) => eventTickId(event) === latestTick) : [latest];
   const steps = selected

@@ -169,6 +169,7 @@ async function main(): Promise<void> {
       instanceId,
       displayName,
       phone,
+      messageId: inbound.id,
     });
 
     let sent = false;
@@ -186,6 +187,14 @@ async function main(): Promise<void> {
           sent,
           action: result.action,
           reply: result.reply,
+          simulationEvent: result.simulationEvent
+            ? {
+                id: result.simulationEvent.id,
+                kind: result.simulationEvent.kind,
+                summary: result.simulationEvent.summary,
+                metadata: result.simulationEvent.metadata,
+              }
+            : null,
           inbound: {
             id: inbound.id,
             text: inbound.textContent,

@@ -230,6 +230,45 @@ describe('ops roles', () => {
 
     const unknown = await service.handleInboundMessage('ola tudo bem?', context);
     expect(unknown.handled).toBe(false);
+    expect(store.events.at(-1)?.kind).toBe('player_action');
+    expect(store.events.at(-1)?.metadata.source).toBe('whatsapp');
+  });
+
+  test('records natural WhatsApp messages as simulation interactions without closing the turn', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store);
+    const context = { chatId: '5511@s.whatsapp.net', instanceId: 'inst', displayName: 'Marina', messageId: 'wa-msg-1' };
+
+    const reply = await service.handleInboundMessage('voces tem racao para a Nina?', context);
+    const duplicate = await service.handleInboundMessage('voces tem racao para a Nina?', context);
+
+    expect(reply.handled).toBe(false);
+    expect(reply.simulationEvent?.kind).toBe('player_action');
+    expect(reply.simulationEvent?.actorRole).toBe('pet_owner');
+    expect(reply.simulationEvent?.metadata.source).toBe('whatsapp');
+    expect(reply.simulationEvent?.metadata.targetRole).toBe('clerk');
+    expect(reply.simulationEvent?.metadata.whatsappMessageId).toBe('wa-msg-1');
+    expect(reply.messages?.map((message) => message.role).sort()).toEqual([]);
+    expect(duplicate.simulationEvent?.id).toBe(reply.simulationEvent?.id);
+    expect(store.events.filter((event) => event.metadata.whatsappMessageId === 'wa-msg-1')).toHaveLength(1);
+  });
+
+  test('routes natural WhatsApp veterinary messages to the vet in the simulation', async () => {
+    const store = new MemoryOpsStore();
+    const service = new OpsService(store);
+
+    await service.startRole('vet', { chatId: 'vet@chat', instanceId: 'inst', displayName: 'Vet' });
+    const reply = await service.handleInboundMessage('meu cachorro esta vomitando e com dor', {
+      chatId: 'client@chat',
+      instanceId: 'inst',
+      displayName: 'Aline',
+      messageId: 'wa-vet-1',
+    });
+
+    expect(reply.handled).toBe(false);
+    expect(reply.simulationEvent?.metadata.targetRole).toBe('vet');
+    expect(reply.simulationEvent?.metadata.routeReason).toBe('veterinary_need');
+    expect(reply.messages?.map((message) => message.role)).toContain('vet');
   });
 
   test('proxies available owner replies as the owner and records action', async () => {
