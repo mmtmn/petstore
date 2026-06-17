@@ -15,7 +15,7 @@ O código é dividido por responsabilidade para manter o agente testável sem de
 - `apps/sim-api/`: backend Go que lê Postgres e expõe estado para o dashboard.
 - `apps/sim-web/`: dashboard Next.js com canvas 2D da simulação.
 - `tests/`: testes unitários e de integração em Bun.
-- `docs/`: arquitetura, deep dive Genie/Omni, auditoria, literatura e estratégia de teste.
+- `docs/`: arquitetura, deep dive Genie/Omni, auditoria, literatura, estratégia de teste e histórico de desenvolvimento.
 
 ## Agente Genie
 

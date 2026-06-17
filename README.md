@@ -160,7 +160,7 @@ cd apps/sim-web && bun install && cd ../..
 Edite `.env` e preencha pelo menos:
 
 ```bash
-OPENAI_API_KEY=sk-...
+OPENAI_API_KEY=<valor-do-provider-configurado>
 PETSTORE_REPO_ROOT=/caminho/absoluto/para/petstore
 ```
 
@@ -286,6 +286,7 @@ O dashboard de produção usa Nginx como proxy:
 Em produção o frontend usa `/sim-api` por padrão, para evitar chamadas do navegador para `localhost:8790`. Em desenvolvimento, sem `NEXT_PUBLIC_SIM_API_URL`, ele usa `http://localhost:8790`.
 
 Veja o runbook e o histórico de como a produção foi montada em [docs/production.md](docs/production.md).
+O relato das decisões, desafios e validações de segurança está em [docs/development-history.md](docs/development-history.md).
 
 ## Comandos Úteis
 
@@ -320,6 +321,7 @@ bun run petcare -- ops-whatsapp-interaction --message "vou buscar agora" --chat-
 - Auditoria de segurança e riscos: [docs/security-audit.md](docs/security-audit.md)
 - Estratégia de testes: [docs/testing.md](docs/testing.md)
 - Decisões de arquitetura: [docs/architecture.md](docs/architecture.md)
+- Histórico de desenvolvimento e produção: [docs/development-history.md](docs/development-history.md)
 
 ## Troubleshooting Rápido
 

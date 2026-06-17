@@ -66,6 +66,17 @@ cd apps/sim-api && go test ./... && cd ../..
 bun run security:scan
 ```
 
+## Última Varredura Local
+
+Em 2026-06-17, `bun run security:scan` retornou:
+
+- Bun OSV no root: 99 pacotes, 0 advisories.
+- Bun OSV em `apps/sim-web`: 60 pacotes, 0 advisories.
+- Trivy em `apps/sim-api/go.mod`: 0 vulnerabilidades.
+- Trivy em `apps/sim-web/bun.lock`: 0 vulnerabilidades.
+- Trivy em `bun.lock`: 0 vulnerabilidades.
+- Trivy em `Dockerfile`: 0 misconfigurations.
+
 Para fazer Trivy falhar em achados `HIGH` ou `CRITICAL`:
 
 ```bash

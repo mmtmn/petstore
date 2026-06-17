@@ -116,6 +116,8 @@ Estado atual:
 
 Antes de transformar a demo em operação real, ainda faltam autenticação no dashboard/API, rate limit específico por usuário/telefone e redaction estruturada de logs.
 
+O contexto histórico dos problemas encontrados antes e depois do hardening está em [development-history.md](development-history.md).
+
 ## Serviços
 
 Serviços esperados:
