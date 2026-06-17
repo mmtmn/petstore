@@ -54,7 +54,7 @@ describe('simulation canvas chain selection', () => {
           id: 'wa-1',
           kind: 'player_action',
           createdAt: '2026-06-17T08:13:21.000Z',
-          metadata: { source: 'whatsapp', group: 'manual' },
+          metadata: { source: 'whatsapp', group: 'retail_inventory', journey: 'retail_order', pendingQuestion: 'pickup_time' },
         }),
         event({
           id: 'tick-1-sale',
@@ -84,12 +84,35 @@ describe('simulation canvas chain selection', () => {
           id: 'wa-1',
           kind: 'player_action',
           createdAt: '2026-06-17T08:13:21.000Z',
-          metadata: { source: 'whatsapp', group: 'manual' },
+          metadata: { source: 'whatsapp', group: 'retail_inventory', journey: 'retail_order', pendingQuestion: 'pickup_time' },
         }),
       ]),
     );
 
     expect(chain.key).toBe('tick-2');
+  });
+
+  test('keeps generic WhatsApp support messages out of the active canvas chain', () => {
+    Date.now = () => now;
+
+    const chain = buildActionChain(
+      state([
+        event({
+          id: 'wa-1',
+          kind: 'player_action',
+          createdAt: '2026-06-17T08:13:21.000Z',
+          metadata: { source: 'whatsapp', group: 'manual', journey: 'general', routeReason: 'general_message' },
+        }),
+        event({
+          id: 'tick-1-sale',
+          kind: 'retail_sale',
+          createdAt: '2026-06-17T08:13:02.000Z',
+          metadata: { tickId: 'tick-1', tickNumber: 1, group: 'retail_inventory' },
+        }),
+      ]),
+    );
+
+    expect(chain.key).toBe('tick-1');
   });
 
   test('does not let an old WhatsApp interaction pin the canvas forever', () => {
@@ -101,7 +124,7 @@ describe('simulation canvas chain selection', () => {
           id: 'wa-1',
           kind: 'player_action',
           createdAt: '2026-06-17T08:12:00.000Z',
-          metadata: { source: 'whatsapp', group: 'manual' },
+          metadata: { source: 'whatsapp', group: 'retail_inventory', journey: 'retail_order', pendingQuestion: 'pickup_time' },
         }),
         event({
           id: 'tick-1-sale',

@@ -110,6 +110,25 @@ function eventCreatedEpoch(event: EventItem | undefined): number {
   return Number.isFinite(epoch) ? epoch : Number.NEGATIVE_INFINITY;
 }
 
+function isActionableWhatsAppEvent(event: EventItem): boolean {
+  if (event.kind !== 'player_action' || event.metadata.source !== 'whatsapp') return false;
+
+  const journey = event.metadata.journey;
+  const pendingQuestion = event.metadata.pendingQuestion;
+  const routeReason = event.metadata.routeReason;
+  if (journey === 'retail_order' || journey === 'vet_visit' || journey === 'adoption') return true;
+  if (pendingQuestion === 'pickup_time' || pendingQuestion === 'appointment_time' || pendingQuestion === 'adoption_details') return true;
+  return (
+    routeReason === 'retail_need' ||
+    routeReason === 'retail_pickup_scheduled' ||
+    routeReason === 'pickup_after_hours' ||
+    routeReason === 'veterinary_need' ||
+    routeReason === 'vet_visit_scheduled' ||
+    routeReason === 'appointment_after_hours' ||
+    routeReason === 'adoption_need'
+  );
+}
+
 function eventActorRole(event: EventItem): Role | undefined {
   const role = event.actorRole?.Valid ? event.actorRole.String : undefined;
   return roles.includes(role as Role) ? (role as Role) : undefined;
@@ -166,7 +185,7 @@ export function buildActionChain(state: SimState | null): ActionChain {
   const fallbackLatest = state.events[0]!;
   const latestTickEvent = state.events.find((event) => eventTickId(event));
   const recentWhatsAppEvent = state.events.find((event) => {
-    if (event.kind !== 'player_action' || event.metadata.source !== 'whatsapp') return false;
+    if (!isActionableWhatsAppEvent(event)) return false;
     const ageMs = Date.now() - Date.parse(event.createdAt);
     return Number.isFinite(ageMs) && ageMs < WHATSAPP_HIGHLIGHT_MS;
   });

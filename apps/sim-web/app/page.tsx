@@ -88,7 +88,7 @@ interface SimState {
   generatedAt: string;
 }
 
-const API_URL = process.env.NEXT_PUBLIC_SIM_API_URL ?? 'http://localhost:8790';
+const API_URL = process.env.NEXT_PUBLIC_SIM_API_URL ?? (process.env.NODE_ENV === 'production' ? '/sim-api' : 'http://localhost:8790');
 const roles: Role[] = ['owner', 'vet', 'clerk', 'delivery', 'pet_owner', 'pet_adopter'];
 
 const labels: Record<Role, string> = {
