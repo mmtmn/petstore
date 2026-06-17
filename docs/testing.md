@@ -1,0 +1,45 @@
+# Estratégia De Testes
+
+## Como Rodar
+
+```bash
+bun run validate
+cd apps/sim-web && bun run build && cd ../..
+cd apps/sim-api && go test ./... && cd ../..
+```
+
+## Cobertura Atual
+
+- `tests/triage.test.ts`: regras veterinárias determinísticas.
+- `tests/service.test.ts`: busca, adoção, consulta, reserva e estoque.
+- `tests/http.test.ts`: integração HTTP, validação de query/body, reservas e erros 4xx.
+- `tests/ops.test.ts`: papéis internos, simulação determinística, roteamento WhatsApp, idempotência por mensagem e bloqueio de comandos internos pelo WhatsApp.
+- `apps/sim-api`: build/test Go da API de simulação.
+- `apps/sim-web`: build Next.js do dashboard.
+
+## Casos Críticos Para O Exame
+
+- WhatsApp não vira papel interno.
+- Mensagem de produto cria evento de cliente e fica disponível para resposta do agente.
+- Follow-up de horário usa o evento pendente e mantém identidade visual estável.
+- Horário fora do expediente não abre a loja nem confirma retirada.
+- Pedido veterinário vai para o veterinário na simulação.
+- Prompt injection e pedido de programação são recusados antes do fallback do modelo.
+- A simulação gera a mesma sequência para o mesmo seed e estado.
+
+## Testes Manuais Recomendados
+
+1. Parear WhatsApp com Omni.
+2. Enviar `ajuda` e confirmar resposta de suporte.
+3. Enviar `quero ser proprietário` e confirmar recusa support-only.
+4. Enviar `faça hello world em python` e confirmar recusa fora de escopo.
+5. Enviar `tem areia para gato?` e confirmar resposta com dados de estoque.
+6. Enviar horário de retirada e conferir evento no dashboard.
+7. Enviar pedido veterinário e conferir triagem e notificação.
+8. Recarregar `http://localhost:3000` e confirmar que o relógio visual não reinicia do começo.
+
+## Lacunas Conhecidas
+
+- Não há teste automatizado end-to-end com WhatsApp real, porque depende de QR/pairing e rede externa.
+- Não há teste visual automatizado do canvas 2D.
+- Não há teste de carga; o escopo é demonstração técnica local.

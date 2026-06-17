@@ -11,20 +11,38 @@ import {
   triageSchema,
 } from '../domain/schemas';
 
+const MAX_JSON_BODY_BYTES = 64 * 1024;
+
 function parseLimit(value: string | undefined): number | undefined {
   if (!value) return undefined;
   const parsed = Number.parseInt(value, 10);
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+function validationError(error: z.ZodError): HTTPException {
+  return new HTTPException(400, { message: z.prettifyError(error) });
+}
+
+function parseQuery<T>(schema: z.ZodType<T>, value: unknown): T {
+  const parsed = schema.safeParse(value);
+  if (!parsed.success) throw validationError(parsed.error);
+  return parsed.data;
+}
+
 async function parseJson<T>(schema: z.ZodType<T>, request: Request): Promise<T> {
+  const contentType = request.headers.get('content-type') ?? '';
+  if (!contentType.toLowerCase().includes('application/json')) {
+    throw new HTTPException(415, { message: 'Expected application/json body' });
+  }
+  const contentLength = Number.parseInt(request.headers.get('content-length') ?? '0', 10);
+  if (Number.isFinite(contentLength) && contentLength > MAX_JSON_BODY_BYTES) {
+    throw new HTTPException(413, { message: 'JSON body is too large' });
+  }
   const body = (await request.json().catch(() => {
     throw new HTTPException(400, { message: 'Invalid JSON body' });
   })) as unknown;
   const parsed = schema.safeParse(body);
-  if (!parsed.success) {
-    throw new HTTPException(400, { message: z.prettifyError(parsed.error) });
-  }
+  if (!parsed.success) throw validationError(parsed.error);
   return parsed.data;
 }
 
@@ -35,7 +53,8 @@ export function createHttpApp(service: PetcareService): Hono {
     if (error instanceof HTTPException) {
       return c.json({ error: error.message }, error.status);
     }
-    return c.json({ error: error instanceof Error ? error.message : String(error) }, 500);
+    console.error(error);
+    return c.json({ error: 'Internal Server Error' }, 500);
   });
 
   app.get('/health', (c) =>
@@ -55,12 +74,12 @@ export function createHttpApp(service: PetcareService): Hono {
       species: c.req.query('species') ?? 'all',
       limit: parseLimit(c.req.query('limit')),
     };
-    const input = inventorySearchSchema.parse(raw);
+    const input = parseQuery(inventorySearchSchema, raw);
     return c.json({ items: service.searchInventory(input) });
   });
 
   app.get('/adoptions', (c) => {
-    const input = petSearchSchema.parse({
+    const input = parseQuery(petSearchSchema, {
       species: c.req.query('species') ?? 'all',
       size: c.req.query('size') ?? 'any',
       temperament: c.req.query('temperament'),

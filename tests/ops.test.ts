@@ -206,34 +206,36 @@ describe('ops roles', () => {
     expect(stopped.status).toBe('stopped');
   });
 
-  test('handles inbound WhatsApp role commands deterministically', async () => {
+  test('keeps inbound WhatsApp support-only for internal role commands', async () => {
     const store = new MemoryOpsStore();
     const service = new OpsService(store);
     const context = { chatId: '5511@s.whatsapp.net', instanceId: 'inst', displayName: 'Thiago' };
 
     const start = await service.handleInboundMessage('quero ser dono', context);
     expect(start.handled).toBe(true);
-    expect(start.action).toBe('start_role');
-    expect(start.reply).toContain('proprietário');
+    expect(start.action).toBe('support_only');
+    expect(start.reply).toContain('atendimento da PetCare');
     expect(start.reply.startsWith('[Assistente]')).toBe(true);
 
     const status = await service.handleInboundMessage('status do meu papel', context);
-    expect(status.action).toBe('status');
-    expect(status.reply).toContain('OWN-');
+    expect(status.action).toBe('support_only');
 
-    await service.runTick();
     const inbox = await service.handleInboundMessage('inbox', context);
-    expect(inbox.action).toBe('inbox');
-    expect(inbox.reply.length).toBeGreaterThan(0);
+    expect(inbox.action).toBe('support_only');
 
     const report = await service.handleInboundMessage('relatorio financeiro', context);
-    expect(report.action).toBe('report');
-    expect(report.reply).toContain('resultado');
+    expect(report.action).toBe('support_only');
 
-    const unknown = await service.handleInboundMessage('ola tudo bem?', context);
-    expect(unknown.handled).toBe(false);
+    const activation = await service.handleInboundMessage('OWN-ABC123', context);
+    expect(activation.action).toBe('support_only');
+    expect(store.subscriptions).toHaveLength(0);
+    expect(store.events).toHaveLength(0);
+
+    const customerSupport = await service.handleInboundMessage('quero ser atendido por um veterinario para meu cachorro', context);
+    expect(customerSupport.handled).toBe(false);
     expect(store.events.at(-1)?.kind).toBe('player_action');
     expect(store.events.at(-1)?.metadata.source).toBe('whatsapp');
+    expect(store.events.at(-1)?.metadata.targetRole).toBe('vet');
   });
 
   test('records natural WhatsApp messages as simulation interactions without closing the turn', async () => {
@@ -345,36 +347,24 @@ describe('ops roles', () => {
     expect(reply.messages?.map((message) => message.role)).toContain('vet');
   });
 
-  test('proxies available owner replies as the owner and records action', async () => {
+  test('records owner contact requests as support events without impersonating owner', async () => {
     const store = new MemoryOpsStore();
     const service = new OpsService(store);
 
     await service.ensureDemoRoles('demo');
-    const reply = await service.handleInboundMessage('pode falar com o owner sobre agenda?', {
+    const reply = await service.handleInboundMessage('pode falar com o dono sobre agenda?', {
       chatId: 'client@chat',
       instanceId: 'inst',
       displayName: 'Cliente',
+      messageId: 'wa-owner-contact',
     });
 
-    expect(reply.handled).toBe(true);
-    expect(reply.action).toBe('role_proxy');
-    expect(reply.reply.startsWith('[Proprietário]')).toBe(true);
+    expect(reply.handled).toBe(false);
+    expect(reply.action).toBe('unknown');
+    expect(reply.reply.startsWith('[Proprietário]')).toBe(false);
     expect(store.events.at(-1)?.kind).toBe('player_action');
-  });
-
-  test('does not proxy owner when no owner role is active', async () => {
-    const store = new MemoryOpsStore();
-    const service = new OpsService(store);
-
-    const reply = await service.handleInboundMessage('pode falar com o owner sobre agenda?', {
-      chatId: 'client@chat',
-      instanceId: 'inst',
-    });
-
-    expect(reply.handled).toBe(true);
-    expect(reply.action).toBe('role_proxy');
-    expect(reply.reply.startsWith('[Assistente]')).toBe(true);
-    expect(store.events).toHaveLength(0);
+    expect(reply.simulationEvent?.metadata.targetRole).toBe('owner');
+    expect(reply.messages?.map((message) => message.role)).toContain('owner');
   });
 
   test('records owner ledger adjustments without mutating previous events', async () => {
@@ -390,7 +380,7 @@ describe('ops roles', () => {
     expect(store.events.at(-1)?.summary).toBe('Aporte inicial do owner');
   });
 
-  test('summarizes large WhatsApp inbox batches', async () => {
+  test('does not expose internal role inbox through WhatsApp support', async () => {
     const store = new MemoryOpsStore();
     const service = new OpsService(store);
     const context = { chatId: '5511@s.whatsapp.net', instanceId: 'inst', displayName: 'Thiago' };
@@ -407,9 +397,10 @@ describe('ops roles', () => {
 
     const inbox = await service.handleInboundMessage('inbox', context);
 
-    expect(inbox.reply).toContain('Mostrei 6 de 8 pendências');
-    expect(inbox.reply).not.toContain('Pendencia 7');
-    expect(store.messages.every((message) => message.status === 'read')).toBe(true);
+    expect(inbox.handled).toBe(true);
+    expect(inbox.action).toBe('support_only');
+    expect(inbox.reply).toContain('dashboard ou na CLI local');
+    expect(store.messages.every((message) => message.status === 'pending')).toBe(true);
   });
 
   test('runs clocked ticks across schedule and open-store operations', async () => {

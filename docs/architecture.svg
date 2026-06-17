@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">Arquitetura PetCare WhatsApp Agent</title>
+  <desc id="desc">Diagrama de sequência mostrando WhatsApp, Omni Baileys, Genie, provedor LLM e ferramentas PetCare.</desc>
+  <defs>
+    <marker id="arrow-green" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#5c9e45"/>
+    </marker>
+    <marker id="arrow-blue" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#2f7fb8"/>
+    </marker>
+    <marker id="arrow-purple" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#7a4bb2"/>
+    </marker>
+    <marker id="arrow-gold" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#c29522"/>
+    </marker>
+    <marker id="arrow-red" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#a4523b"/>
+    </marker>
+    <style>
+      .bg { fill: #fbfaf7; }
+      .title { font: 700 28px Arial, sans-serif; fill: #151515; }
+      .boxText { font: 700 14px Arial, sans-serif; fill: #fff; }
+      .boxTextDark { font: 700 14px Arial, sans-serif; fill: #201600; }
+      .small { font: 600 12px Arial, sans-serif; fill: #1f2933; }
+      .tiny { font: italic 600 12px Arial, sans-serif; }
+      .lane { stroke-width: 2; stroke-dasharray: 4 5; }
+      .note { fill: #fffdf8; stroke: #b9b0a4; stroke-dasharray: 5 5; }
+      .activation { fill-opacity: .28; stroke-width: 2; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1200" height="760"/>
+  <text class="title" x="60" y="46">Arquitetura PetCare - WhatsApp, Omni, Genie e Ferramentas</text>
+
+  <rect x="40" y="96" width="138" height="52" rx="2" fill="#5c9e45"/>
+  <text class="boxText" x="109" y="118" text-anchor="middle">Cliente</text>
+  <text class="boxText" x="109" y="136" text-anchor="middle">WhatsApp</text>
+
+  <rect x="270" y="96" width="138" height="52" rx="2" fill="#3198d0"/>
+  <text class="boxText" x="339" y="118" text-anchor="middle">Omni</text>
+  <text class="boxText" x="339" y="136" text-anchor="middle">Baileys</text>
+
+  <rect x="500" y="96" width="138" height="52" rx="2" fill="#6f37e8"/>
+  <text class="boxText" x="569" y="118" text-anchor="middle">Genie</text>
+  <text class="boxText" x="569" y="136" text-anchor="middle">Agent</text>
+
+  <rect x="730" y="96" width="152" height="52" rx="2" fill="#e0bf43"/>
+  <text class="boxTextDark" x="806" y="117" text-anchor="middle">Provider LLM</text>
+  <text class="boxTextDark" x="806" y="136" text-anchor="middle">Codex / Claude Code</text>
+
+  <rect x="988" y="96" width="162" height="52" rx="2" fill="#9b4934"/>
+  <text class="boxText" x="1069" y="117" text-anchor="middle">Ferramentas</text>
+  <text class="boxText" x="1069" y="136" text-anchor="middle">API / DB / MCP</text>
+
+  <line class="lane" x1="109" y1="148" x2="109" y2="688" stroke="#5c9e45"/>
+  <line class="lane" x1="339" y1="148" x2="339" y2="688" stroke="#3198d0"/>
+  <line class="lane" x1="569" y1="148" x2="569" y2="688" stroke="#6f37e8"/>
+  <line class="lane" x1="806" y1="148" x2="806" y2="688" stroke="#c29522"/>
+  <line class="lane" x1="1069" y1="148" x2="1069" y2="688" stroke="#9b4934"/>
+
+  <rect class="activation" x="334" y="176" width="12" height="122" fill="#3198d0" stroke="#2f7fb8"/>
+  <rect class="activation" x="563" y="260" width="12" height="252" fill="#6f37e8" stroke="#7a4bb2"/>
+  <rect class="activation" x="800" y="318" width="12" height="180" fill="#e0bf43" stroke="#c29522"/>
+  <rect class="activation" x="1062" y="354" width="12" height="82" fill="#d46a55" stroke="#a4523b"/>
+  <rect class="activation" x="334" y="532" width="12" height="92" fill="#3198d0" stroke="#2f7fb8"/>
+
+  <line x1="109" y1="202" x2="334" y2="202" stroke="#5c9e45" stroke-width="2.4" marker-end="url(#arrow-green)"/>
+  <text class="small" x="162" y="192">1. Cliente envia mensagem</text>
+
+  <line x1="346" y1="268" x2="563" y2="268" stroke="#2f7fb8" stroke-width="2.4" marker-end="url(#arrow-blue)"/>
+  <text class="small" x="395" y="258">2. Omni normaliza e roteia</text>
+
+  <line x1="575" y1="330" x2="800" y2="330" stroke="#7a4bb2" stroke-width="2.4" marker-end="url(#arrow-purple)"/>
+  <text class="small" x="624" y="320">3. Genie cria sessão com contexto</text>
+
+  <rect class="note" x="776" y="372" width="330" height="130" rx="4"/>
+  <text class="small" x="848" y="396">loop: ferramentas reais quando necessário</text>
+  <line x1="812" y1="424" x2="1062" y2="424" stroke="#c29522" stroke-width="2.4" marker-end="url(#arrow-gold)"/>
+  <text class="small" x="900" y="414">4. Tool call</text>
+  <text class="small" x="902" y="432">Postgres / MCP / API / CLI</text>
+
+  <line x1="1062" y1="470" x2="812" y2="470" stroke="#a4523b" stroke-width="2.4" stroke-dasharray="8 7" marker-end="url(#arrow-red)"/>
+  <text class="small" x="888" y="460">5. Resultado da ferramenta</text>
+
+  <line x1="800" y1="552" x2="575" y2="552" stroke="#c29522" stroke-width="2.4" stroke-dasharray="8 7" marker-end="url(#arrow-gold)"/>
+  <text class="small" x="637" y="542">6. Resposta processada</text>
+
+  <line x1="563" y1="584" x2="346" y2="584" stroke="#7a4bb2" stroke-width="2.4" stroke-dasharray="8 7" marker-end="url(#arrow-purple)"/>
+  <text class="small" x="398" y="574">7. Genie entrega resposta</text>
+
+  <line x1="334" y1="614" x2="109" y2="614" stroke="#2f7fb8" stroke-width="2.4" stroke-dasharray="8 7" marker-end="url(#arrow-blue)"/>
+  <text class="small" x="151" y="604">8. Omni responde no WhatsApp</text>
+
+  <rect x="48" y="682" width="380" height="38" rx="19" fill="#edf7ed" stroke="#8fbc84"/>
+  <text class="tiny" x="238" y="706" text-anchor="middle" fill="#4c8a3c">Camada 1: Canal e entrega WhatsApp</text>
+
+  <rect x="448" y="682" width="276" height="38" rx="19" fill="#f1ebff" stroke="#9d81e8"/>
+  <text class="tiny" x="586" y="706" text-anchor="middle" fill="#7042c8">Camada 2: Orquestração Genie</text>
+
+  <rect x="744" y="682" width="406" height="38" rx="19" fill="#fff4df" stroke="#d5a84a"/>
+  <text class="tiny" x="947" y="706" text-anchor="middle" fill="#9b4934">Camada 3: Capacidades, dados e ações reais</text>
+</svg>

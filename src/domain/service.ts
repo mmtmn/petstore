@@ -25,14 +25,22 @@ function tokenize(value: string): string[] {
     .filter(Boolean);
 }
 
-function scoreProduct(product: Product, queryTokens: string[], category?: string): number {
+interface ProductSearchIndex {
+  fingerprint: string;
+  tokens: string[];
+  uniqueTokens: Set<string>;
+}
+
+function productSearchFingerprint(product: Product): string {
+  return [product.name, product.brand, product.category, product.sku, product.tags.join(' ')].join('|');
+}
+
+function scoreProduct(product: Product, index: ProductSearchIndex, queryTokens: string[], category?: string): number {
   let score = 0;
-  const haystack = tokenize([product.name, product.brand, product.category, product.sku, product.tags.join(' ')].join(' '));
-  const uniqueHaystack = new Set(haystack);
 
   for (const token of queryTokens) {
-    if (uniqueHaystack.has(token)) score += 5;
-    else if (haystack.some((term) => term.includes(token))) score += 2;
+    if (index.uniqueTokens.has(token)) score += 5;
+    else if (index.tokens.some((term) => term.includes(token))) score += 2;
   }
 
   if (category && product.category.toLowerCase() === category.toLowerCase()) score += 4;
@@ -47,6 +55,8 @@ function byBestProduct(a: { item: Product; score: number }, b: { item: Product; 
 }
 
 export class PetcareService {
+  private readonly productSearchIndexes = new Map<string, ProductSearchIndex>();
+
   constructor(private readonly repo: PetcareRepository) {}
 
   searchInventory(input: InventorySearchInput): Product[] {
@@ -57,11 +67,21 @@ export class PetcareService {
 
     return products
       .filter((product) => (species ? product.species === species || product.species === 'all' : true))
-      .map((item) => ({ item, score: scoreProduct(item, queryTokens, input.category) }))
+      .map((item) => ({ item, score: scoreProduct(item, this.productSearchIndex(item), queryTokens, input.category) }))
       .filter(({ score }) => queryTokens.length === 0 || score > 0)
       .sort(byBestProduct)
       .slice(0, limit)
       .map(({ item }) => item);
+  }
+
+  private productSearchIndex(product: Product): ProductSearchIndex {
+    const fingerprint = productSearchFingerprint(product);
+    const cached = this.productSearchIndexes.get(product.id);
+    if (cached?.fingerprint === fingerprint) return cached;
+    const tokens = tokenize(fingerprint);
+    const index = { fingerprint, tokens, uniqueTokens: new Set(tokens) };
+    this.productSearchIndexes.set(product.id, index);
+    return index;
   }
 
   listAdoptablePets(input: PetSearchInput = {}): Pet[] {

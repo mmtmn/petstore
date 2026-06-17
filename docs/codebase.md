@@ -1,0 +1,64 @@
+# Mapa Do Código
+
+## Visão Geral
+
+O código é dividido por responsabilidade para manter o agente testável sem depender de um WhatsApp conectado.
+
+- `agents/petcare-concierge/`: persona e wrappers usados pelo Genie.
+- `scripts/`: setup de Genie/Omni e conexão da instância WhatsApp.
+- `src/domain/`: regras de negócio da loja, adoção, clínica, reservas e triagem.
+- `src/db/`: schema SQLite e seed do domínio.
+- `src/http/`: API HTTP local para integrações e testes.
+- `src/mcp/`: servidor MCP com as mesmas capacidades de domínio.
+- `src/ops/`: simulação operacional, Postgres, roteador de WhatsApp e daemon determinístico.
+- `apps/sim-api/`: backend Go que lê Postgres e expõe estado para o dashboard.
+- `apps/sim-web/`: dashboard Next.js com canvas 2D da simulação.
+- `tests/`: testes unitários e de integração em Bun.
+- `docs/`: arquitetura, auditoria, literatura e estratégia de teste.
+
+## Agente Genie
+
+- `AGENTS.md` define escopo, segurança e ordem obrigatória de ferramentas.
+- `whatsapp-turn` chama `src/ops/whatsapp-turn.ts`.
+- `petcare-tool` chama `src/cli.ts`.
+
+Regra principal: em todo turno vindo do Omni, o agente chama `./whatsapp-turn` primeiro. Isso evita que o modelo responda comandos internos, prompt injection ou mensagens fora de escopo antes do roteador determinístico.
+
+## Domínio PetCare
+
+- `PetcareService` concentra casos de uso: busca de estoque, adoção, triagem, consulta e reserva.
+- `PetcareRepository` concentra SQLite e usa queries parametrizadas.
+- `schemas.ts` concentra validação com Zod.
+- `triage.ts` contém regras determinísticas para sintomas e disclaimer veterinário.
+
+Essa divisão segue uma abordagem simples de SOLID:
+
+- O serviço não conhece WhatsApp, Omni ou Genie.
+- O repositório não decide regra de negócio.
+- HTTP, MCP e CLI reutilizam o mesmo serviço.
+- Testes usam banco em memória para isolar estado.
+
+## Simulação Operacional
+
+- `OpsService` roda ticks determinísticos e registra ações humanas.
+- `PostgresOpsStore` persiste eventos, mensagens por papel e assinaturas internas.
+- `whatsapp-turn.ts` adapta o contexto Omni para `OpsService`.
+- `daemon.ts` roda a simulação continuamente.
+- `dispatch.ts` envia mensagens pendentes para chats internos quando usado localmente.
+
+Papéis internos ainda existem para visualização e simulação, mas WhatsApp não é mais usado para o usuário virar um papel.
+
+## Dashboard
+
+- `apps/sim-api` lê Postgres, executa CLI quando necessário e expõe snapshots.
+- `apps/sim-web/app/page.tsx` monta painéis, histórico e modal de personagem.
+- `SimulationCanvas.tsx` desenha loja, rua, personagens, clientes, animais e ações encadeadas.
+
+## Pontos De Adaptação
+
+- Novo produto ou animal: `src/db/database.ts`.
+- Nova regra de triagem: `src/domain/triage.ts`.
+- Nova ferramenta para o agente: `src/cli.ts` e/ou `src/mcp/server.ts`.
+- Nova ação determinística: `src/ops/service.ts`.
+- Novo dado no dashboard: `apps/sim-api/cmd/sim-api/main.go` e `apps/sim-web/app/page.tsx`.
+- Nova regra de conversa: `agents/petcare-concierge/AGENTS.md` e testes em `tests/ops.test.ts`.

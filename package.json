@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "WhatsApp PetCare Concierge agent using Omni, Genie, Codex/Claude, and a real SQLite-backed MCP/API tool layer.",
+  "description": "WhatsApp PetCare Concierge agent using Omni, Genie, Codex/Claude, SQLite/Postgres, MCP, HTTP API, and deterministic simulation tools.",
   "scripts": {
     "dev": "bun run src/http/server.ts",
     "mcp": "bun run src/mcp/server.ts",

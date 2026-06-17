@@ -16,22 +16,25 @@ Ele usa:
 ## O Que Funciona
 
 - Atendimento natural via WhatsApp para produtos, reservas, adoção e triagem veterinária.
-- Usuário pode assumir papéis: proprietário, veterinário, atendente, entregador, responsável pelo animal de estimação ou adotante.
+- WhatsApp é somente atendimento ao cliente; papéis internos ficam no dashboard/CLI.
 - A simulação roda sozinha de forma determinística e salva tudo no Postgres.
 - Mensagens do WhatsApp alteram a simulação: pedido de produto, consulta, adoção etc.
 - Dashboard em `http://localhost:3000` mostra loja, funcionários, clientes, animais e eventos.
 
 ## Arquitetura
 
-```text
-WhatsApp
-  -> Omni/Baileys
-  -> Genie
-  -> agente petcare-concierge via Codex
-  -> ./whatsapp-turn e ./petcare-tool
-  -> TypeScript services + SQLite + Postgres
-  -> resposta pelo Omni para o WhatsApp
-```
+![Arquitetura PetCare WhatsApp Agent](docs/architecture.svg)
+
+Fluxo resumido:
+
+1. Cliente envia mensagem para o número pareado no WhatsApp.
+2. Omni com Baileys normaliza a mensagem e roteia para o agente.
+3. Genie cria/retoma a sessão do `petcare-concierge`.
+4. O agente usa `./whatsapp-turn` para aplicar regras determinísticas de suporte e registrar eventos no Postgres.
+5. Quando precisa de dados reais, o agente chama `./petcare-tool`, HTTP API, MCP ou banco.
+6. A resposta final volta pelo Omni para o WhatsApp.
+
+O WhatsApp não ativa papéis internos. Pedidos como `quero ser proprietário`, `inbox`, `relatório financeiro` ou códigos de ativação são recusados com uma resposta de suporte. Pedidos de cliente, como reserva de produto, adoção ou consulta veterinária, entram na simulação como eventos.
 
 ## Pré-Requisitos
 
@@ -219,10 +222,8 @@ Agora envie uma mensagem para o número pareado:
 
 ```text
 Oi
-quero ser proprietário
-status
-inbox
 tem areia biodegradável para gato?
+posso retirar hoje às 15h?
 quero agendar consulta para meu cachorro
 quero adotar um gato
 ```
@@ -244,6 +245,16 @@ bun run ops:tick
 bun run petcare -- ops-snapshot --limit 10
 bun run petcare -- ops-whatsapp-interaction --message "quero comprar areia para gato às 15h" --chat-id teste@s.whatsapp.net --display-name Marina
 ```
+
+## Qualidade E Auditoria
+
+- Testes unitários e de integração: `bun run validate`
+- Build do dashboard: `cd apps/sim-web && bun run build`
+- Testes da API Go da simulação: `cd apps/sim-api && go test ./...`
+- Mapa do código: [docs/codebase.md](docs/codebase.md)
+- Auditoria de segurança e riscos: [docs/security-audit.md](docs/security-audit.md)
+- Estratégia de testes: [docs/testing.md](docs/testing.md)
+- Decisões de arquitetura: [docs/architecture.md](docs/architecture.md)
 
 ## Troubleshooting Rápido
 
@@ -272,5 +283,6 @@ Problemas comuns:
 - Simulação operacional: `src/ops/service.ts`
 - Visual 2D: `apps/sim-web/components/SimulationCanvas.tsx`
 - Persona do agente: `agents/petcare-concierge/AGENTS.md`
+- Diagrama da arquitetura: `docs/architecture.svg`
 
 Não commite `.env`, chaves de API, sessões do WhatsApp, bancos locais ou arquivos gerados.

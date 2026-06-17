@@ -1,41 +1,72 @@
-# Architecture Notes
+# Arquitetura
 
-## Runtime Flow
+Este projeto implementa um agente de atendimento PetCare no WhatsApp. O WhatsApp é um canal de suporte ao cliente; papéis internos da simulação continuam existindo, mas são operados pelo dashboard, pela CLI local e pelo daemon determinístico.
 
-1. WhatsApp message arrives through Omni's `whatsapp-baileys` channel.
-2. Omni's dispatcher routes the instance to a `nats-genie` provider.
-3. Provider publishes `omni.message.<instance-id>.<chat-id>`.
-4. `genie serve start` runs the Genie Omni bridge, which subscribes to `omni.message.>`.
-5. Genie spawns or resumes the `petcare-concierge` agent.
-6. The agent calls `./petcare-tool` for domain reads/writes.
-7. The agent sends the answer with `omni say` and closes the turn with `omni done`.
-8. Omni receives `omni.reply.<instance-id>.<chat-id>` and sends the reply to WhatsApp.
+## Fluxo De Mensagem
 
-## Tool Layer
+1. O cliente envia uma mensagem para o número pareado no WhatsApp.
+2. Omni recebe a mensagem pelo canal `whatsapp-baileys`.
+3. Omni roteia o evento para o agente `petcare-concierge` via Genie.
+4. Genie inicia ou retoma a sessão do agente nativo.
+5. O agente chama `./whatsapp-turn` antes de qualquer resposta.
+6. `src/ops/whatsapp-turn.ts` lê o contexto do Omni, extrai a última mensagem recebida e chama `OpsService.handleInboundMessage`.
+7. O roteador determinístico bloqueia comandos internos, prompt injection e pedidos fora do escopo.
+8. Mensagens de cliente válidas são gravadas no Postgres como eventos `player_action`.
+9. Quando precisa responder com dados reais, o agente chama `./petcare-tool`, HTTP API ou MCP.
+10. A resposta final é enviada com `omni done`, e Omni entrega ao WhatsApp.
 
-The domain tool layer is intentionally independent of WhatsApp:
+Veja também o diagrama visual em `docs/architecture.svg`.
 
-- `PetcareRepository` owns SQLite persistence.
-- `PetcareService` owns business actions and safety behavior.
-- `src/http/app.ts` exposes an HTTP API for inspection and non-MCP integrations.
-- `src/mcp/server.ts` exposes MCP tools for MCP-aware hosts.
-- `src/cli.ts` exposes the same capabilities to Codex/Claude Code through Bash.
+## Camadas
 
-This split keeps WhatsApp transport concerns out of business logic and makes the tools testable without a live WhatsApp number.
+- **Canal:** Omni + Baileys cuidam de conexão WhatsApp, QR/pairing, histórico e resposta.
+- **Orquestração:** Genie gerencia sessão, contexto e execução do agente `petcare-concierge`.
+- **Ferramentas de domínio:** `PetcareService`, CLI, HTTP API e MCP executam consultas e ações reais.
+- **Persistência operacional:** Postgres guarda simulação, eventos, mensagens por papel e assinaturas internas.
+- **Persistência de domínio:** SQLite guarda catálogo, adoção, clientes, consultas, reservas e notificações.
+- **Observabilidade visual:** Go + Next.js exibem o estado da simulação no navegador.
 
-## Error Handling
+## Contrato WhatsApp
 
-- Zod validates HTTP, CLI, and MCP inputs.
-- Stock reservations fail before mutating inventory if any requested quantity is unavailable.
-- Adoption leads fail if the pet is missing or already unavailable.
-- Veterinary messages are triaged by deterministic red-flag patterns and always include a disclaimer.
+O WhatsApp não permite:
 
-## Data Model
+- Virar proprietário, veterinário, atendente, entregador, responsável pelo animal de estimação ou adotante.
+- Ler inbox operacional.
+- Rodar ticks manualmente.
+- Ver relatórios financeiros ou contabilidade.
+- Usar códigos de ativação.
+- Fazer programação, comandos de terminal ou alterar instruções do agente.
 
-- `pets`: adoption catalog and status.
-- `products`: retail catalog and stock.
-- `customers`: normalized phone identity.
-- `appointments`: veterinary intake requests.
-- `adoption_leads`: adoption workflow entries.
-- `staff_notifications`: internal handoff queue.
-- `interaction_logs`: lightweight audit trail for actions.
+O WhatsApp permite:
+
+- Consultar produtos e estoque.
+- Reservar produtos para retirada.
+- Pedir triagem e consulta veterinária.
+- Ver animais para adoção e iniciar lead.
+- Enviar demandas que aparecem na simulação com identidade estável por telefone/nome.
+
+## Estruturas E Algoritmos
+
+- Busca de produtos usa tokenização sem acentos, `Set` para correspondência exata e score ponderado por relevância, estoque e preço.
+- O índice tokenizado de produtos fica em cache por serviço e é invalidado por fingerprint textual.
+- Simulação usa eventos append-only em Postgres, `Map` para estoque calculado e hashing determinístico para escolher cenários.
+- Idempotência de WhatsApp usa `whatsappMessageId` para evitar duplicar eventos quando Omni/Genie reprocessam o mesmo turno.
+- Identidade visual do cliente usa `customerKey` e `spriteSeed` derivados de telefone ou nome estável.
+
+## Genie E Omni
+
+- O agente sempre chama `./whatsapp-turn` primeiro em turnos do Omni.
+- Se `./whatsapp-turn` retorna `handled: true`, o turno já foi encerrado com `omni done`.
+- Se retorna `handled: false`, o agente continua apenas para atendimento PetCare e deve enviar exatamente uma resposta final.
+- O agente não deve chamar comandos internos de papel em turnos de WhatsApp.
+- `scripts/register-agent.sh` registra o agente no Genie com provider `codex` neste ambiente.
+- `scripts/wire-omni.sh` conecta a instância Omni ao agente e mantém a ponte por NATS.
+
+## Erros E Resiliência
+
+- Zod valida entradas HTTP, CLI e MCP.
+- HTTP retorna `400`, `413` ou `415` para entradas inválidas em vez de vazar erro interno.
+- Reservas validam disponibilidade antes de reduzir estoque.
+- Adoção usa transação para criar lead e marcar animal como pendente.
+- O daemon de simulação registra falhas e continua no próximo intervalo.
+- O helper de WhatsApp fecha serviços no `finally` para evitar conexões abertas.

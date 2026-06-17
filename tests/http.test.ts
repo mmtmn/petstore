@@ -29,6 +29,13 @@ describe('HTTP API', () => {
     expect(body.items[0]?.id).toBe('prod-flea-combo');
   });
 
+  test('GET /inventory/search rejects invalid query params with 400', async () => {
+    const response = await app().request('/inventory/search?species=dragon&limit=999');
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { error: string };
+    expect(body.error).toContain('species');
+  });
+
   test('POST /appointments creates appointment', async () => {
     const response = await app().request('/appointments', {
       method: 'POST',
@@ -57,5 +64,37 @@ describe('HTTP API', () => {
     });
 
     expect(response.status).toBe(400);
+  });
+
+  test('POST /appointments rejects non-JSON and oversized bodies', async () => {
+    const nonJson = await app().request('/appointments', {
+      method: 'POST',
+      body: 'guardianName=Julia',
+      headers: { 'content-type': 'text/plain' },
+    });
+    expect(nonJson.status).toBe(415);
+
+    const tooLarge = await app().request('/appointments', {
+      method: 'POST',
+      body: '{}',
+      headers: { 'content-type': 'application/json', 'content-length': `${70 * 1024}` },
+    });
+    expect(tooLarge.status).toBe(413);
+  });
+
+  test('POST /reservations creates a reservation and staff notification', async () => {
+    const response = await app().request('/reservations', {
+      method: 'POST',
+      body: JSON.stringify({
+        customer: { name: 'Carla Mendes', phone: '+5511777777777' },
+        items: [{ productId: 'prod-cat-litter', quantity: 2 }],
+      }),
+      headers: { 'content-type': 'application/json' },
+    });
+
+    expect(response.status).toBe(201);
+    const body = (await response.json()) as { quote: { totalCents: number }; notification: { audience: string } };
+    expect(body.quote.totalCents).toBe(9980);
+    expect(body.notification.audience).toBe('inventory');
   });
 });

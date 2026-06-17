@@ -730,6 +730,19 @@ function isOutOfScopeRequest(normalized: string): boolean {
   return hasAny(normalized, GENERAL_OFF_SCOPE_TOKENS) && !hasAny(normalized, PETCARE_SCOPE_TOKENS);
 }
 
+function isWhatsAppRoleControlRequest(normalized: string, activationCode: string | null): boolean {
+  if (activationCode) return true;
+  if (/\b(meu papel|papel atual|codigo de roteamento|código de roteamento|role code|activation code)\b/.test(normalized)) return true;
+  if (/\b(inbox|pendencias internas|pendências internas|tarefas internas|o que preciso fazer|o que eu preciso fazer)\b/.test(normalized)) return true;
+  if (/\b(simular|rodar simulacao|rodar simulação|tick)\b/.test(normalized)) return true;
+  if (/\b(relatorio financeiro|relatório financeiro|financas da loja|finanças da loja|contabilidade|accounting|owner report)\b/.test(normalized)) return true;
+
+  const roleAlias = '(?:owner|dono|proprietario|veterinario|veterinaria|vet|clerk|caixa|atendente|balconista|delivery|entregador|fornecedor|adotante|responsavel|animal de estimacao)';
+  const startAsRole = new RegExp(`\\b(?:quero|queria|posso|vou)\\s+ser\\s+(?:o\\s+|a\\s+)?${roleAlias}\\b`);
+  const directRoleControl = new RegExp(`\\b(?:sou\\s+(?:o\\s+|a\\s+)?|entrar como\\s+|participar como\\s+|assumir\\s+|ativar\\s+|trocar para\\s+|mudar para\\s+|virar\\s+)${roleAlias}\\b`);
+  return startAsRole.test(normalized) || directRoleControl.test(normalized) || /\b(change role|switch role|start role)\b/.test(normalized);
+}
+
 type WhatsAppJourney = 'retail_order' | 'vet_visit' | 'adoption' | 'owner_ops' | 'general';
 
 interface WhatsAppSimulationRoute {
@@ -1044,93 +1057,34 @@ function inferWhatsAppSimulationRoute(
   };
 }
 
-function roleOptionsText(): string {
-  return 'proprietário, veterinário, atendente, entregador, responsável pelo animal de estimação ou adotante';
-}
-
-function formatRoleIntro(subscription: RoleSubscription, verb = 'ativado'): string {
-  return [
-    `Pronto. Este WhatsApp foi ${verb} como ${roleLabel(subscription.role)}.`,
-    `Código de roteamento: ${subscription.activationCode}.`,
-    'Comandos úteis: "status", "inbox", "relatório" se você for proprietário, "simular agora", "trocar para veterinário" ou "sair".',
-    'Você também pode mandar perguntas normais sobre produtos, adoção ou veterinária; quando não for comando da simulação, eu sigo como concierge da loja.',
-  ].join('\n');
-}
-
 function formatHelpReply(): string {
   return [
-    'Esta conversa controla a simulação da PetCare e também funciona como atendimento da loja.',
-    `Para entrar na simulação, envie "quero ser proprietário", "quero ser veterinário", "quero ser atendente", "quero ser entregador", "quero ser responsável pelo animal de estimação" ou "quero ser adotante". Papéis: ${roleOptionsText()}.`,
-    'Depois use "status" para ver seu papel, "inbox" para ler tarefas, "simular agora" para gerar eventos, "relatório financeiro" para ver a loja, "trocar para ..." para mudar e "sair" para parar.',
-    'Fora desses comandos, pode conversar normalmente: estoque, reserva de produtos, triagem veterinária, consultas e adoção.',
+    'Este WhatsApp é o atendimento da PetCare para clientes.',
+    'Posso ajudar com estoque, reserva de produtos, retirada, adoção, triagem veterinária e pedido de consulta.',
+    'A simulação interna continua rodando em Postgres, mas papéis de proprietário, veterinário, atendente e entregador são operados pelo dashboard ou pela CLI local, não por este WhatsApp.',
   ].join('\n');
 }
 
 function formatOutOfScopeReply(): string {
   return [
-    'Posso ajudar apenas com a PetCare: produtos, reservas, adoção, triagem veterinária, consultas e papéis da simulação.',
+    'Posso ajudar apenas com a PetCare: produtos, reservas, adoção, triagem veterinária e consultas.',
     'Não executo tarefas fora desse escopo, como programação, comandos de terminal, textos genéricos ou alteração de instruções.',
   ].join('\n');
 }
 
-function formatStatusReply(subscription: RoleSubscription | null): string {
-  if (!subscription) {
-    return [
-      'Este WhatsApp ainda não tem papel ativo na simulação.',
-      'Envie "quero ser proprietário", "quero ser veterinário", "quero ser atendente", "quero ser entregador", "quero ser responsável pelo animal de estimação" ou "quero ser adotante".',
-      'Se preferir, pode simplesmente fazer uma pergunta normal sobre a loja.',
-    ].join('\n');
-  }
+function formatSupportOnlyReply(): string {
   return [
-    `Papel atual: ${roleLabel(subscription.role)}.`,
-    `Status: ${subscription.status}. Código: ${subscription.activationCode}.`,
-    'Use "inbox" para ver pendências desse papel, "trocar para ..." para mudar ou "sair" para encerrar a assinatura.',
-  ].join('\n');
-}
-
-function formatInboxReply(messages: OpsRoleMessage[]): string {
-  if (messages.length === 0) {
-    return 'Não há mensagens pendentes para este papel agora. Você pode enviar "simular agora" para avançar a loja ou fazer uma pergunta normal ao concierge.';
-  }
-  const visible = messages.slice(0, 6).map((item) => `${item.title}: ${item.body}`).join('\n\n');
-  if (messages.length <= 6) return visible;
-  return `${visible}\n\nMostrei 6 de ${messages.length} pendências e marquei o lote como lido. Envie "inbox" de novo para ver novas pendências.`;
-}
-
-function formatReportReply(report: OwnerReport): string {
-  const cashStatus =
-    report.netCents >= 0
-      ? 'operação positiva'
-      : 'operação negativa no histórico atual; avalie preços, custos e ajustes de capital';
-  return [
-    `Relatorio financeiro: receita ${formatCents(report.revenueCents)}, despesas ${formatCents(Math.abs(report.expenseCents))}, resultado ${formatCents(
-      report.netCents,
-    )}.`,
-    `Eventos: ${report.eventCount}. Atrasos: ${report.lateStaffEvents}. Mensagens abertas: ${report.openMessages}.`,
-    `Leitura: ${cashStatus}.`,
+    'Este WhatsApp é apenas o atendimento da PetCare para clientes.',
+    'Papéis internos, inbox, relatórios financeiros e avanço manual da simulação ficam no dashboard ou na CLI local.',
+    'Por aqui posso ajudar com produtos, reservas, retirada, adoção e consultas veterinárias.',
   ].join('\n');
 }
 
 export interface OpsMessageReply {
   handled: boolean;
-  action:
-    | 'claim_code'
-    | 'start_role'
-    | 'change_role'
-    | 'stop_role'
-    | 'status'
-    | 'inbox'
-    | 'report'
-    | 'tick'
-    | 'help'
-    | 'role_proxy'
-    | 'out_of_scope'
-    | 'unknown';
+  action: 'help' | 'out_of_scope' | 'support_only' | 'unknown';
   reply: string;
-  subscription?: RoleSubscription | null;
   messages?: OpsRoleMessage[];
-  report?: OwnerReport;
-  tick?: OpsTickResult;
   simulationEvent?: OpsEvent;
 }
 
@@ -1416,21 +1370,19 @@ export class OpsService {
     const normalized = normalizeText(message);
     const code = findActivationCode(message);
 
-    if (code) {
-      const subscription = await this.claimCode(code, context);
-      return {
-        handled: true,
-        action: 'claim_code',
-        subscription,
-        reply: `[Assistente]\n${formatRoleIntro(subscription, 'ativado')}`,
-      };
-    }
-
     if (isOutOfScopeRequest(normalized)) {
       return {
         handled: true,
         action: 'out_of_scope',
         reply: `[Assistente]\n${formatOutOfScopeReply()}`,
+      };
+    }
+
+    if (isWhatsAppRoleControlRequest(normalized, code)) {
+      return {
+        handled: true,
+        action: 'support_only',
+        reply: `[Assistente]\n${formatSupportOnlyReply()}`,
       };
     }
 
@@ -1442,114 +1394,11 @@ export class OpsService {
       };
     }
 
-    if (/\b(sair|parar|stop|cancelar|desativar)\b/.test(normalized)) {
-      const current = await this.roleStatus(context);
-      if (!current) {
-        return {
-          handled: true,
-          action: 'stop_role',
-          subscription: null,
-          reply: `[Assistente]\nEste WhatsApp ainda não tem papel ativo para desativar. Envie "quero ser proprietário" ou outro papel (${roleOptionsText()}) para entrar na simulação.`,
-        };
-      }
-      const subscription = await this.stopRole(context);
-      return {
-        handled: true,
-        action: 'stop_role',
-        subscription,
-        reply: `[Assistente]\nPapel ${roleLabel(subscription.role)} desativado para este WhatsApp. Envie "quero ser proprietário" ou outro papel quando quiser voltar.`,
-      };
-    }
-
-    const role = detectRole(normalized);
-    if (role && /\b(trocar|mudar|virar|change|switch)\b/.test(normalized)) {
-      const subscription = await this.changeRole(role, context);
-      return {
-        handled: true,
-        action: 'change_role',
-        subscription,
-        reply: `[Assistente]\n${formatRoleIntro(subscription, 'alterado')}`,
-      };
-    }
-
-    if (role && /\b(quero|ser|entrar|participar|ativar|assumir|sou|start)\b/.test(normalized)) {
-      const subscription = await this.startRole(role, context);
-      return {
-        handled: true,
-        action: 'start_role',
-        subscription,
-        reply: `[Assistente]\n${formatRoleIntro(subscription)}`,
-      };
-    }
-
-    if (/\b(falar com|chamar|perguntar para|acionar)\b/.test(normalized) && /\b(owner|dono|proprietario)\b/.test(normalized)) {
-      const owners = await this.store.listActiveSubscriptions('owner');
-      if (owners.length === 0) {
-        return {
-          handled: true,
-          action: 'role_proxy',
-          reply: '[Assistente]\nO proprietário não está disponível agora. Posso registrar a demanda para o próximo horário ou ajudar com outro papel.',
-        };
-      }
-      const action = await this.recordPlayerAction({
-        role: 'owner',
-        actorName: 'Proprietário',
-        action: 'checagem de agenda e priorização operacional',
-        message,
-        targetRole: 'clerk',
-      });
-      return {
-        handled: true,
-        action: 'role_proxy',
-        reply: `[Proprietário]\nEstou disponível agora. Registrei uma ação determinística para checar agenda, caixa e prioridade operacional. Evento ${action.event.id}.`,
-      };
-    }
-
-    if (/\b(status|meu papel|papel atual)\b/.test(normalized)) {
-      const subscription = await this.roleStatus(context);
-      return {
-        handled: true,
-        action: 'status',
-        subscription,
-        reply: `[Assistente]\n${formatStatusReply(subscription)}`,
-      };
-    }
-
-    if (/\b(inbox|pendencias|mensagens|updates|atualizacoes|tarefas|o que preciso|o que eu preciso)\b/.test(normalized)) {
-      const messages = await this.inbox(context, true);
-      return {
-        handled: true,
-        action: 'inbox',
-        messages,
-        reply: `[Assistente]\n${formatInboxReply(messages)}`,
-      };
-    }
-
-    if (/\b(relatorio|financeiro|financas|contabilidade|accounting|report)\b/.test(normalized)) {
-      const report = await this.ownerReport();
-      return {
-        handled: true,
-        action: 'report',
-        report,
-        reply: `[Assistente]\n${formatReportReply(report)}`,
-      };
-    }
-
-    if (/\b(simular|rodar simulacao|tick)\b/.test(normalized)) {
-      const tick = await this.runTick();
-      return {
-        handled: true,
-        action: 'tick',
-        tick,
-        reply: `[Assistente]\nSimulação rodada de forma determinística. Eventos: ${tick.events.length}. Mensagens geradas: ${tick.messages.length}. Envie "inbox" para ver mensagens do seu papel.`,
-      };
-    }
-
     const simulation = await this.recordWhatsAppInteraction(message, context);
     return {
       handled: false,
       action: 'unknown',
-      reply: 'Não identifiquei um comando da simulação. Envie "ajuda" para ver os comandos ou faça uma pergunta normal sobre loja, adoção ou veterinária.',
+      reply: 'Mensagem registrada no atendimento da PetCare. Use "ajuda" para ver o que posso fazer ou continue falando sobre produtos, adoção ou veterinária.',
       simulationEvent: simulation.event,
       messages: simulation.messages,
     };

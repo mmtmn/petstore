@@ -42,7 +42,7 @@ Usage:
   bun run petcare -- role-stop
   bun run petcare -- role-status
   bun run petcare -- role-inbox [--mark-read true]
-  bun run petcare -- role-handle-message --message "quero ser owner"
+  bun run petcare -- role-handle-message --message "tem areia para gato?"
 `);
   process.exit(1);
 }
