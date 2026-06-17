@@ -1,0 +1,80 @@
+{
+  "bodyTypeName": "male",
+  "generatorRepo": "https://github.com/liberatedpixelcup/Universal-LPC-Spritesheet-Character-Generator",
+  "selectionHash": "sex=male&body=Body_Color_light&head=Human_Male_light&eyes=Human_Eyes_brown&eyebrows=Thick_Eyebrows_dark_brown&hair=Bedhead_dark_brown&clothes=Shortsleeve_black&legs=Pants_blue&shoes=Boots_black&weapon=Arming_Sword_bronze",
+  "selectedItems": {
+    "body": {
+      "itemId": "body",
+      "recolor": "light"
+    },
+    "head": {
+      "itemId": "heads_human_male",
+      "recolor": "light"
+    },
+    "eyes": {
+      "itemId": "eyes_human",
+      "variant": "brown"
+    },
+    "eyebrows": {
+      "itemId": "eyebrows_thick",
+      "variant": "dark_brown"
+    },
+    "hair": {
+      "itemId": "hair_bedhead",
+      "variant": "dark_brown"
+    },
+    "clothes": {
+      "itemId": "torso_clothes_shortsleeve",
+      "variant": "black"
+    },
+    "legs": {
+      "itemId": "legs_pants",
+      "variant": "blue"
+    },
+    "shoes": {
+      "itemId": "feet_boots",
+      "variant": "black"
+    },
+    "weapon": {
+      "itemId": "weapon_sword_arming",
+      "variant": "bronze"
+    }
+  },
+  "sourceLayerPaths": [
+    "body/bodies/male/{animation}.png",
+    "feet/boots/basic/male/{animation}/black.png",
+    "legs/pants/male/{animation}/blue.png",
+    "torso/clothes/shortsleeve/shortsleeve/male/{animation}.png",
+    "head/heads/human/male/{animation}.png",
+    "eyes/human/adult/neutral/{animation}/brown.png",
+    "eyes/eyebrows/thick/adult/{animation}.png",
+    "hair/bedhead/adult/{animation}.png",
+    "weapon/sword/arming/universal/bg/{animation}/bronze.png",
+    "weapon/sword/arming/universal/fg/{animation}/bronze.png",
+    "weapon/sword/arming/attack_slash/bg/bronze.png",
+    "weapon/sword/arming/attack_slash/fg/bronze.png",
+    "weapon/sword/arming/attack_backslash/bg/bronze.png",
+    "weapon/sword/arming/attack_backslash/fg/bronze.png",
+    "weapon/sword/arming/attack_halfslash/bg/bronze.png",
+    "weapon/sword/arming/attack_halfslash/fg/bronze.png"
+  ],
+  "postProcessing": {
+    "hair_bedhead": "recolored from the official per-animation Bedhead layer to the dark-brown palette used by Thiago",
+    "torso_clothes_shortsleeve": "recolored from the official per-animation short-sleeve layer to a black shirt palette"
+  },
+  "animationFallbacks": {
+    "weapon_sword_arming": {
+      "run": "walk"
+    },
+    "attackWeaponSheets": {
+      "slash": "weapon/sword/arming/attack_slash",
+      "backslash": "weapon/sword/arming/attack_backslash",
+      "halfslash": "weapon/sword/arming/attack_halfslash"
+    }
+  },
+  "notes": [
+    "These assets are rebuilt from official LPC per-animation source layers instead of runtime compositing.",
+    "Thiago uses a male LPC body/head, dark-brown Bedhead hair, brown eyes, thick eyebrows, a black short-sleeve shirt, blue pants, black boots, and a bronze arming sword.",
+    "The body, clothes, boots, hair, head, and face layers now all come from the same source animation sheet, matching Sayuri's rebuild method."
+  ]
+}

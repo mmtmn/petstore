@@ -105,194 +105,44 @@ h1 {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;
   gap: 16px;
-  align-items: stretch;
+  align-items: start;
 }
 
 .stage {
   position: relative;
-  min-height: 560px;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 16 / 9;
   border: 4px solid var(--line);
   overflow: hidden;
-  background:
-    linear-gradient(90deg, rgba(255, 255, 255, 0.18) 1px, transparent 1px) 0 0 / 32px 32px,
-    linear-gradient(rgba(255, 255, 255, 0.18) 1px, transparent 1px) 0 0 / 32px 32px,
-    var(--grass);
+  background: #202733;
   image-rendering: pixelated;
 }
 
-.floor {
-  position: absolute;
-  left: 18%;
-  top: 20%;
-  width: 62%;
-  height: 58%;
-  background: var(--floor);
-  border: 4px solid var(--line);
-  box-shadow: inset 0 0 0 8px rgba(255, 255, 255, 0.16);
-}
-
-.building {
-  position: absolute;
-  border: 4px solid var(--line);
-  box-shadow: 5px 5px 0 rgba(25, 32, 42, 0.28);
-}
-
-.building::before {
-  content: "";
-  position: absolute;
-  left: 10%;
-  top: -22px;
-  width: 80%;
-  height: 22px;
-  background: var(--roof);
-  border: 4px solid var(--line);
-}
-
-.shop {
-  left: 20%;
-  top: 53%;
-  width: 26%;
-  height: 24%;
-  background: var(--brick);
-}
-
-.clinic {
-  left: 45%;
-  top: 31%;
-  width: 24%;
-  height: 26%;
-  background: var(--clinic);
-}
-
-.adoption {
-  left: 64%;
-  top: 10%;
-  width: 20%;
-  height: 22%;
-  background: var(--adoption);
-}
-
-.road {
-  position: absolute;
-  background: var(--road);
-  border: 3px solid var(--line);
-}
-
-.road.horizontal {
-  left: -4%;
-  top: 77%;
-  width: 108%;
-  height: 12%;
-}
-
-.road.vertical {
-  left: 8%;
-  top: 0;
-  width: 9%;
-  height: 100%;
-}
-
-.zone-label {
-  position: absolute;
-  z-index: 3;
-  background: var(--panel);
-  border: 2px solid var(--line);
-  padding: 3px 6px;
-  font-size: 12px;
-}
-
-.actor {
-  position: absolute;
-  z-index: 5;
-  width: 30px;
-  height: 42px;
-  transform: translate(-50%, -50%);
-  transition:
-    left 900ms steps(6, end),
-    top 900ms steps(6, end);
-}
-
-.actor span,
-.pixel-pet {
+.sim-canvas {
   display: block;
+  width: 100%;
+  height: 100%;
   image-rendering: pixelated;
 }
 
-.actor span {
-  width: 30px;
-  height: 42px;
-  border: 3px solid var(--line);
-  background: #f7d6ac;
-  box-shadow:
-    inset 0 12px 0 var(--shirt, #e85d75),
-    inset 8px 0 0 rgba(255, 255, 255, 0.16),
-    0 4px 0 var(--line);
-}
-
-.actor.owner {
-  --shirt: #e1b437;
-}
-
-.actor.vet {
-  --shirt: #f5f7f8;
-}
-
-.actor.clerk {
-  --shirt: #6bc1b4;
-}
-
-.actor.delivery {
-  --shirt: #5260bd;
-}
-
-.actor.pet_owner {
-  --shirt: #e67842;
-}
-
-.actor.pet_adopter {
-  --shirt: #a56cc1;
-}
-
-.pixel-pet {
+.stage-hud {
   position: absolute;
-  z-index: 4;
-  width: 22px;
-  height: 16px;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.stage-hud span {
   border: 3px solid var(--line);
-  background: #e7c07f;
-}
-
-.pixel-pet::before,
-.pixel-pet::after {
-  content: "";
-  position: absolute;
-  background: inherit;
-  border: 3px solid var(--line);
-}
-
-.pixel-pet::before {
-  width: 10px;
-  height: 10px;
-  right: -12px;
-  top: -5px;
-}
-
-.pixel-pet::after {
-  width: 6px;
-  height: 6px;
-  left: -8px;
-  top: 2px;
-}
-
-.pixel-pet.dog {
-  left: 79%;
-  top: 38%;
-}
-
-.pixel-pet.cat {
-  left: 70%;
-  top: 22%;
-  background: #6d6a75;
+  background: var(--panel);
+  padding: 5px 8px;
+  box-shadow: 3px 3px 0 rgba(25, 32, 42, 0.22);
+  font-size: 12px;
 }
 
 .side,
@@ -395,13 +245,21 @@ textarea {
   }
 
   .stage {
-    min-height: 440px;
+    min-height: 360px;
   }
 }
 
 @media (max-width: 560px) {
   .shell {
     padding: 10px;
+  }
+
+  .stage {
+    min-height: 280px;
+  }
+
+  .stage-hud {
+    display: none;
   }
 
   .feed article,

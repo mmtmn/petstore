@@ -234,7 +234,9 @@ Open:
 http://localhost:3000
 ```
 
-The dashboard renders a 2D pixel-art store map with repo-native CSS sprites. It reads the same Postgres simulation state through the Go API, can seed local demo roles, advance deterministic ticks, and let a user act as `owner`, `vet`, `clerk`, `delivery`, `pet_owner`, or `pet_adopter`.
+The dashboard renders a 2D pixel-art store map with a browser canvas, LPC-style character sprite sheets, animated pets, active-zone pulses, and continuous deterministic patrol movement between backend ticks. It reads the same Postgres simulation state through the Go API, can seed local demo roles, advance deterministic ticks, and let a user act as `owner`, `vet`, `clerk`, `delivery`, `pet_owner`, or `pet_adopter`.
+
+Visual assets used by the dashboard live under `apps/sim-web/public/assets`, with attribution files in `apps/sim-web/public/credits`. The simulation logic remains deterministic and server-side; the canvas animation is only the live visualization layer.
 
 Role behavior covered:
 

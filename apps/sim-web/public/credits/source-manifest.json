@@ -1,0 +1,27 @@
+{
+  "game": "Underbloom",
+  "copiedAssetSources": {
+    "generatorRepo": "https://github.com/liberatedpixelcup/Universal-LPC-Spritesheet-Character-Generator",
+    "starterKitRepo": "https://github.com/LiberatedPixelCup/RPG_Maker_MZ_LPC_Starter_Kit",
+    "lpcTerrains": "https://opengameart.org/content/lpc-terrains",
+    "lpcForestTiles": "https://opengameart.org/content/lpc-forest-tiles",
+    "scratchIoFarmingSetCc0": "https://opengameart.org/content/farming-set-pixel-art"
+  },
+  "notes": [
+    "Gameplay uses Shelby LPC export sheets, wolf enemy sheets, upgraded LPC terrain and forest tile sheets, bundled fonts, and a small combat audio selection.",
+    "Thiago hero sheets are rebuilt from official LPC source layers; the precise recipe is stored in Thiago.json.",
+    "Full attribution support files are stored alongside this manifest in the same directory.",
+    "The farming mode uses selected CC0 crop and market prop sheets from ScratchIO's Farming Set (Pixel-Art)."
+  ],
+  "bundledFiles": [
+    "Sayuri.json",
+    "Thiago.json",
+    "LPC-Terrains-CREDITS.txt",
+    "LPC-Forest-CREDITS.txt",
+    "Shelby.json",
+    "Shelby-credits.txt",
+    "Universal-LPC-CREDITS.csv",
+    "Final-Attribution.txt",
+    "Farming-Set-CC0-CREDITS.txt"
+  ]
+}

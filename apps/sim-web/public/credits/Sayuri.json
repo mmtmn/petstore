@@ -1,0 +1,65 @@
+{
+  "bodyTypeName": "female",
+  "generatorRepo": "https://github.com/liberatedpixelcup/Universal-LPC-Spritesheet-Character-Generator",
+  "selectionHash": "sex=female&body=Body_Color_light&head=Human_Female_light&expression=Neutral_light&hair=Bangs_black&hairextl=Left_Long_Wavy_black&hairextr=Right_Long_Wavy_black&clothes=TShirt&legs=Plain_skirt_blue&shoes=Basic_Shoes_black&weapon=Arming_Sword_bronze",
+  "selectedItems": {
+    "body": {
+      "itemId": "body",
+      "recolor": "light"
+    },
+    "head": {
+      "itemId": "heads_human_female",
+      "recolor": "light"
+    },
+    "expression": {
+      "itemId": "face_neutral",
+      "recolor": "light"
+    },
+    "hair": {
+      "itemId": "hair_bangs",
+      "variant": "black"
+    },
+    "hairextl": {
+      "itemId": "hairext_long_wavyl",
+      "variant": "black"
+    },
+    "hairextr": {
+      "itemId": "hairext_long_wavyr",
+      "variant": "black"
+    },
+    "clothes": {
+      "itemId": "torso_clothes_tshirt"
+    },
+    "legs": {
+      "itemId": "legs_skirts_plain",
+      "variant": "blue"
+    },
+    "shoes": {
+      "itemId": "feet_shoes_basic",
+      "variant": "black"
+    },
+    "weapon": {
+      "itemId": "weapon_sword_arming",
+      "variant": "bronze"
+    }
+  },
+  "animationFallbacks": {
+    "face_neutral": {
+      "hurt": "idle"
+    },
+    "legs_skirts_plain": {
+      "combat_idle": "idle",
+      "run": "walk",
+      "backslash": "slash",
+      "halfslash": "slash"
+    },
+    "weapon_sword_arming": {
+      "run": "walk"
+    }
+  },
+  "notes": [
+    "These assets are rebuilt from official LPC source layers instead of runtime compositing.",
+    "Sayuri uses the Bangs + Long Wavy hairstyle to preserve the loose long-hair silhouette from the original art while keeping proper front-facing sheets.",
+    "The skirt source set does not ship combat_idle, run, backslash, or halfslash sheets, so those hero sheets are synthesized at build time from the nearest matching skirt animations."
+  ]
+}

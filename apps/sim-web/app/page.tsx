@@ -2,6 +2,8 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 
+import { SimulationCanvas } from '../components/SimulationCanvas';
+
 type Role = 'owner' | 'vet' | 'clerk' | 'delivery' | 'pet_owner' | 'pet_adopter';
 
 interface Report {
@@ -72,14 +74,6 @@ const labels: Record<Role, string> = {
   pet_adopter: 'Adotante',
 };
 
-const zoneLabels = [
-  { label: 'Adocao', x: 68, y: 12 },
-  { label: 'Clinica', x: 48, y: 42 },
-  { label: 'Loja', x: 21, y: 62 },
-  { label: 'Doca', x: 5, y: 72 },
-  { label: 'Casa', x: 82, y: 72 },
-];
-
 function money(cents: number): string {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
 }
@@ -120,7 +114,7 @@ export default function Home() {
     load().catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
     const timer = window.setInterval(() => {
       load().catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
-    }, 2500);
+    }, 1000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -174,32 +168,11 @@ export default function Home() {
 
       <section className="dashboard">
         <div className="stage" aria-label="PetCare simulation map">
-          <div className="floor" />
-          {zoneLabels.map((zone) => (
-            <span key={zone.label} className="zone-label" style={{ left: `${zone.x}%`, top: `${zone.y}%` }}>
-              {zone.label}
-            </span>
-          ))}
-          <div className="building shop" />
-          <div className="building clinic" />
-          <div className="building adoption" />
-          <div className="road horizontal" />
-          <div className="road vertical" />
-          <div className="pixel-pet dog" />
-          <div className="pixel-pet cat" />
-          {(state?.actors ?? []).map((actor) => (
-            <div
-              key={actor.id}
-              className={`actor ${actor.sprite}`}
-              title={`${roleLabel(actor.role)}: ${actor.status}`}
-              style={{
-                left: `${actor.targetX * 3}%`,
-                top: `${actor.targetY * 4}%`,
-              }}
-            >
-              <span />
-            </div>
-          ))}
+          <SimulationCanvas state={state} />
+          <div className="stage-hud">
+            <span>{state?.actors.length ?? 0} papeis ativos</span>
+            <span>{state ? new Date(state.generatedAt).toLocaleTimeString('pt-BR') : 'sincronizando'}</span>
+          </div>
         </div>
 
         <aside className="side">
