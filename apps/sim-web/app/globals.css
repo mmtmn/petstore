@@ -22,6 +22,7 @@ body {
   margin: 0;
   background: #dfe9d1;
   color: var(--ink);
+  overflow-x: hidden;
   font-family:
     ui-monospace, "SFMono-Regular", "Roboto Mono", "Cascadia Code", "Liberation Mono", monospace;
 }
@@ -167,11 +168,13 @@ h1 {
 .roster {
   display: grid;
   gap: 12px;
+  min-height: 0;
 }
 
 .profile-list {
   display: grid;
   gap: 10px;
+  min-height: 0;
 }
 
 .profile-button {
@@ -183,11 +186,18 @@ h1 {
   text-align: left;
   background: #fffdfa;
   padding: 10px;
+  min-width: 0;
 }
 
 .profile-button span {
   display: grid;
   gap: 4px;
+  min-width: 0;
+}
+
+.profile-button strong,
+.profile-button small {
+  overflow-wrap: anywhere;
 }
 
 .profile-button small,
@@ -199,6 +209,8 @@ h1 {
 
 .profile-button em {
   text-align: right;
+  max-width: 116px;
+  overflow-wrap: anywhere;
 }
 
 .modal-backdrop {
@@ -374,6 +386,44 @@ h1 {
   overflow-wrap: break-word;
 }
 
+@media (min-width: 961px) {
+  .side {
+    height: min(531px, calc(56.25vw - 231.75px));
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  .roster {
+    overflow: hidden;
+  }
+
+  .profile-list {
+    overflow-y: auto;
+    padding-right: 6px;
+    scrollbar-gutter: stable;
+  }
+}
+
+@media (max-width: 1120px) and (min-width: 961px) {
+  .dashboard {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+
+  .side {
+    height: calc(56.25vw - 209.25px);
+  }
+
+  .profile-button {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-button em {
+    max-width: none;
+    text-align: left;
+  }
+}
+
 @media (max-width: 960px) {
   .topbar,
   .dashboard,
@@ -388,6 +438,16 @@ h1 {
 
   .stage {
     min-height: 360px;
+  }
+
+  .columns {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  }
+
+  .profile-list {
+    max-height: 360px;
+    overflow-y: auto;
+    padding-right: 6px;
   }
 }
 

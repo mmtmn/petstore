@@ -312,7 +312,7 @@ export default function Home() {
     <main className="shell">
       <section className="topbar">
         <div>
-          <h1>Simulação viva da loja</h1>
+          <h1>Pet Store</h1>
         </div>
       </section>
 

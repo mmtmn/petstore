@@ -81,6 +81,7 @@ type Point = { x: number; y: number };
 
 const WORLD_WIDTH = 960;
 const WORLD_HEIGHT = 540;
+const CANVAS_LABEL_PADDING = 6;
 const STEP_MS = 5200;
 const END_PAUSE_MS = 900;
 const TAU = Math.PI * 2;
@@ -174,6 +175,15 @@ function lerp(start: number, end: number, amount: number): number {
 function mixPoint(start: Point, end: Point, amount: number): Point {
   const next = smooth(amount);
   return { x: lerp(start.x, end.x, next), y: lerp(start.y, end.y, next) };
+}
+
+function labelBox(x: number, y: number, width: number, height: number): { x: number; y: number; width: number } {
+  const safeWidth = Math.min(width, WORLD_WIDTH - CANVAS_LABEL_PADDING * 2);
+  return {
+    x: clamp(x, CANVAS_LABEL_PADDING, WORLD_WIDTH - safeWidth - CANVAS_LABEL_PADDING),
+    y: clamp(y, CANVAS_LABEL_PADDING, WORLD_HEIGHT - height - CANVAS_LABEL_PADDING),
+    width: safeWidth,
+  };
 }
 
 function hashString(value: string): number {
@@ -414,27 +424,27 @@ function drawPixelRect(
 }
 
 function drawLabel(context: CanvasRenderingContext2D, label: string, x: number, y: number, width?: number): void {
-  const labelWidth = width ?? Math.max(50, label.length * 8 + 16);
+  const box = labelBox(x, y, width ?? Math.max(50, label.length * 8 + 16), 22);
   context.fillStyle = '#fffdfa';
   context.strokeStyle = '#202733';
   context.lineWidth = 3;
-  context.fillRect(Math.round(x), Math.round(y), labelWidth, 22);
-  context.strokeRect(Math.round(x), Math.round(y), labelWidth, 22);
+  context.fillRect(Math.round(box.x), Math.round(box.y), box.width, 22);
+  context.strokeRect(Math.round(box.x), Math.round(box.y), box.width, 22);
   context.fillStyle = '#202733';
   context.font = '11px ui-monospace, monospace';
-  context.fillText(label, Math.round(x + 8), Math.round(y + 15));
+  context.fillText(label, Math.round(box.x + 8), Math.round(box.y + 15), box.width - 14);
 }
 
 function drawTinyLabel(context: CanvasRenderingContext2D, label: string, x: number, y: number, width?: number): void {
-  const labelWidth = width ?? Math.max(42, label.length * 7 + 12);
+  const box = labelBox(x, y, width ?? Math.max(42, label.length * 7 + 12), 18);
   context.fillStyle = '#fffdfa';
   context.strokeStyle = '#202733';
   context.lineWidth = 3;
-  context.fillRect(Math.round(x), Math.round(y), labelWidth, 18);
-  context.strokeRect(Math.round(x), Math.round(y), labelWidth, 18);
+  context.fillRect(Math.round(box.x), Math.round(box.y), box.width, 18);
+  context.strokeRect(Math.round(box.x), Math.round(box.y), box.width, 18);
   context.fillStyle = '#202733';
   context.font = '10px ui-monospace, monospace';
-  context.fillText(label, Math.round(x + 7), Math.round(y + 13));
+  context.fillText(label, Math.round(box.x + 7), Math.round(box.y + 13), box.width - 12);
 }
 
 function drawRoom(
@@ -990,20 +1000,21 @@ function drawActor(
     context.fillRect(x + 23, y - 42, 6, 6);
   }
 
-  const labelWidth = Math.max(48, label.length * 8 + 14);
+  const labelWidth = Math.min(176, Math.max(48, label.length * 8 + 14));
+  const actorLabelBox = labelBox(x - labelWidth / 2, y - 102, labelWidth, 22);
   context.fillStyle = '#fffdfa';
   context.strokeStyle = '#202733';
   context.lineWidth = 3;
-  context.fillRect(x - labelWidth / 2, y - 102, labelWidth, 22);
-  context.strokeRect(x - labelWidth / 2, y - 102, labelWidth, 22);
+  context.fillRect(Math.round(actorLabelBox.x), Math.round(actorLabelBox.y), actorLabelBox.width, 22);
+  context.strokeRect(Math.round(actorLabelBox.x), Math.round(actorLabelBox.y), actorLabelBox.width, 22);
   context.fillStyle = '#202733';
   context.font = '11px ui-monospace, monospace';
   context.textAlign = 'center';
-  context.fillText(label, x, y - 87);
+  context.fillText(label, Math.round(actorLabelBox.x + actorLabelBox.width / 2), Math.round(actorLabelBox.y + 15), actorLabelBox.width - 10);
   context.textAlign = 'left';
 }
 
-function drawNarration(context: CanvasRenderingContext2D, chain: ActionChain, step: ActionStep | null, progress: number, clock: SimClock | null): void {
+function drawNarration(context: CanvasRenderingContext2D, _chain: ActionChain, step: ActionStep | null, progress: number, clock: SimClock | null): void {
   const title = step ? step.title : 'Aguardando simulação';
   const summary = step ? step.summary : 'O simulador carrega os eventos persistidos no Postgres.';
   const barWidth = 360;
@@ -1014,12 +1025,12 @@ function drawNarration(context: CanvasRenderingContext2D, chain: ActionChain, st
   context.strokeRect(292, 18, 376, 62);
   context.fillStyle = '#56657c';
   context.font = '11px ui-monospace, monospace';
-  context.fillText(clock ? `dia ${clock.day} ${clock.label} ${clock.storeOpen ? 'aberto' : 'fechado'} | ${chain.label}` : chain.label, 310, 38);
+  context.fillText(clock ? `dia ${clock.day} ${clock.label} ${clock.storeOpen ? 'aberto' : 'fechado'}` : 'aguardando eventos', 310, 38, 340);
   context.fillStyle = '#202733';
   context.font = '14px ui-monospace, monospace';
-  context.fillText(title, 310, 56);
+  context.fillText(title, 310, 56, 340);
   context.font = '10px ui-monospace, monospace';
-  context.fillText(summary.slice(0, 58), 310, 72);
+  context.fillText(summary.slice(0, 58), 310, 72, 340);
   context.fillStyle = '#d9d1bd';
   context.fillRect(292, 84, 376, 9);
   context.fillStyle = '#2d7d70';
