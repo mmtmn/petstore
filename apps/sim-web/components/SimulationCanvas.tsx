@@ -2,53 +2,20 @@
 
 import { useEffect, useRef } from 'react';
 
-type Role = 'owner' | 'vet' | 'clerk' | 'delivery' | 'pet_owner' | 'pet_adopter';
-type EventGroup = 'schedule' | 'retail_inventory' | 'clinic' | 'adoption' | 'delivery_ops' | 'manual';
+import {
+  buildActionChain,
+  roles,
+  STEP_MS,
+  type ActionChain,
+  type ActionStep,
+  type Actor,
+  type EventItem,
+  type Role,
+  type SimClock,
+  type SimState,
+} from '../lib/actionChain';
+
 type PetKind = 'dog' | 'cat';
-
-interface NullableString {
-  String: string;
-  Valid: boolean;
-}
-
-interface Actor {
-  id: string;
-  role: Role;
-  name: string;
-  sprite: Role;
-  x: number;
-  y: number;
-  targetX: number;
-  targetY: number;
-  status: string;
-}
-
-interface EventItem {
-  id: string;
-  kind: string;
-  actorRole?: NullableString;
-  severity: string;
-  amountCents: number;
-  summary: string;
-  metadata: Record<string, unknown>;
-  createdAt: string;
-}
-
-interface SimState {
-  events: EventItem[];
-  actors: Actor[];
-  clock: SimClock;
-  generatedAt: string;
-}
-
-interface SimClock {
-  day: number;
-  hour: number;
-  minute: number;
-  label: string;
-  phase: string;
-  storeOpen: boolean;
-}
 
 interface RuntimeActor {
   x: number;
@@ -63,37 +30,13 @@ interface DrawableActor {
   point: Point;
 }
 
-interface ActionStep {
-  id: string;
-  group: EventGroup;
-  kind: string;
-  title: string;
-  summary: string;
-  event: EventItem;
-  actorRole?: Role;
-  targetRole?: Role;
-}
-
-interface ActionChain {
-  key: string;
-  storageKey: string;
-  label: string;
-  steps: ActionStep[];
-  totalMs: number;
-  autoAdvance: boolean;
-}
-
 type Point = { x: number; y: number };
 
 const WORLD_WIDTH = 960;
 const WORLD_HEIGHT = 540;
 const CANVAS_LABEL_PADDING = 12;
-const STEP_MS = 5200;
-const END_PAUSE_MS = 900;
 const TAU = Math.PI * 2;
 const CHAIN_START_STORAGE_KEY = 'petcare.sim.chainStart.v1';
-
-const roles: Role[] = ['owner', 'vet', 'clerk', 'delivery', 'pet_owner', 'pet_adopter'];
 
 const roleLabels: Record<Role, string> = {
   owner: 'Proprietário',
@@ -136,15 +79,6 @@ const zones = {
   adoptionDesk: { x: 760, y: 198 },
   adoptionPen: { x: 790, y: 284 },
   exitRight: { x: 1010, y: 430 },
-};
-
-const groupOrder: Record<EventGroup, number> = {
-  schedule: 0,
-  retail_inventory: 1,
-  delivery_ops: 2,
-  clinic: 3,
-  adoption: 4,
-  manual: 5,
 };
 
 type ActorPalette = { shirt: string; pants: string; hair: string; accent: string };
@@ -292,40 +226,6 @@ function resolveActorOverlap(actors: Actor[], positions: Record<string, RuntimeA
   }));
 }
 
-function eventGroup(event: EventItem): EventGroup {
-  const group = event.metadata.group;
-  if (group === 'schedule' || group === 'retail_inventory' || group === 'clinic' || group === 'adoption' || group === 'delivery_ops') {
-    return group;
-  }
-  return 'manual';
-}
-
-function eventSequence(event: EventItem): number {
-  const sequence = event.metadata.sequence;
-  return typeof sequence === 'number' ? sequence : groupOrder[eventGroup(event)];
-}
-
-function eventTickId(event: EventItem): string | null {
-  const tickId = event.metadata.tickId;
-  return typeof tickId === 'string' ? tickId : null;
-}
-
-function eventTickLabel(event: EventItem): string {
-  const tickNumber = event.metadata.tickNumber;
-  if (typeof tickNumber === 'number') return `tick ${tickNumber}`;
-  return event.kind === 'player_action' ? 'ação humana' : 'evento manual';
-}
-
-function eventActorRole(event: EventItem): Role | undefined {
-  const role = event.actorRole?.Valid ? event.actorRole.String : undefined;
-  return roles.includes(role as Role) ? (role as Role) : undefined;
-}
-
-function eventTargetRole(event: EventItem): Role | undefined {
-  const role = event.metadata.targetRole;
-  return roles.includes(role as Role) ? (role as Role) : undefined;
-}
-
 function metadataText(event: EventItem | undefined, key: string): string | null {
   const value = event?.metadata[key];
   return typeof value === 'string' && value.trim() ? value : null;
@@ -351,82 +251,6 @@ function actorPalette(actor: Actor, event: EventItem | undefined): ActorPalette 
   if (actor.role !== 'pet_owner' && actor.role !== 'pet_adopter') return roleColors[actor.role];
   const seed = metadataText(event, 'spriteSeed') ?? metadataText(event, 'customerKey') ?? metadataText(event, 'clientName') ?? actor.id;
   return customerPalettes[hashString(seed) % customerPalettes.length]!;
-}
-
-function chainTitle(event: EventItem): string {
-  if (event.metadata.source === 'whatsapp') {
-    if (event.metadata.outsideBusinessHours) return 'WhatsApp: fora do expediente';
-    if (event.metadata.journey === 'retail_order') return event.metadata.scheduledTime ? 'WhatsApp: retirada agendada' : 'WhatsApp: pedido de produto';
-    if (event.metadata.journey === 'vet_visit') return event.metadata.scheduledTime ? 'WhatsApp: consulta agendada' : 'WhatsApp: pedido veterinário';
-    if (event.metadata.journey === 'adoption') return 'WhatsApp: triagem de adoção';
-    return 'WhatsApp interagiu com a loja';
-  }
-  switch (eventGroup(event)) {
-    case 'schedule':
-      if (event.kind === 'owner_arrival') return 'Proprietário abre a loja';
-      if (event.kind === 'staff_arrival') return 'Equipe chega';
-      if (event.kind === 'store_closing') return 'Fechamento';
-      if (event.kind === 'owner_departure') return 'Proprietário sai por último';
-      if (event.kind === 'store_closed') return 'Loja fechada';
-      return 'Loja aberta';
-    case 'delivery_ops':
-      if (event.kind === 'owner_reorder') return 'Proprietário autoriza reposição';
-      if (event.kind === 'delivery_restock') return 'Entrega de estoque';
-      if (event.kind === 'staff_schedule_risk') return 'Proprietário ajusta escala';
-      if (event.kind === 'delivery_late') return 'Entrega atrasada';
-      return 'Entrega no estoque';
-    case 'retail_inventory':
-      if (event.kind === 'inventory_shrinkage') return 'Conferência de estoque';
-      return 'Compra no caixa';
-    case 'clinic':
-      if (event.kind === 'vet_surgery') return 'Procedimento veterinário';
-      return 'Consulta veterinária';
-    case 'adoption':
-      if (event.kind === 'adoption_approved') return 'Adoção aprovada';
-      if (event.kind === 'adopter_rejected') return 'Adoção pausada';
-      return 'Triagem de adoção';
-    case 'manual':
-      if (event.metadata.source === 'whatsapp') return 'WhatsApp interagiu com a loja';
-      return 'Interação humana';
-  }
-}
-
-function buildActionChain(state: SimState | null): ActionChain {
-  if (!state?.events.length) {
-    return { key: 'empty', storageKey: 'empty', label: 'aguardando eventos', steps: [], totalMs: STEP_MS, autoAdvance: false };
-  }
-
-  const recentWhatsAppEvent = state.events.find((event) => {
-    if (event.kind !== 'player_action' || event.metadata.source !== 'whatsapp') return false;
-    const ageMs = Date.now() - Date.parse(event.createdAt);
-    return Number.isFinite(ageMs) && ageMs < 45_000;
-  });
-  const latest = recentWhatsAppEvent ?? state.events[0];
-  const latestTick = eventTickId(latest);
-  const selected = latestTick ? state.events.filter((event) => eventTickId(event) === latestTick) : [latest];
-  const steps = selected
-    .map<ActionStep>((event) => ({
-      id: event.id,
-      group: eventGroup(event),
-      kind: event.kind,
-      title: chainTitle(event),
-      summary: event.summary,
-      event,
-      actorRole: eventActorRole(event),
-      targetRole: eventTargetRole(event),
-    }))
-    .sort((left, right) => eventSequence(left.event) - eventSequence(right.event));
-
-  const key = latestTick ?? `event-${latest.id}`;
-  const storageKey = `${key}:${steps.map((step) => step.id).join(':')}`;
-  return {
-    key,
-    storageKey,
-    label: latestTick ?? eventTickLabel(latest),
-    steps,
-    totalMs: Math.max(1, steps.length) * STEP_MS + END_PAUSE_MS,
-    autoAdvance: steps.every((step) => step.event.kind !== 'player_action'),
-  };
 }
 
 function chainCreatedAtEpoch(chain: ActionChain): number | null {
