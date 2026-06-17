@@ -352,5 +352,3 @@ Problemas comuns:
 - Visual 2D: `apps/sim-web/components/SimulationCanvas.tsx`
 - Persona do agente: `agents/petcare-concierge/AGENTS.md`
 - Diagrama da arquitetura: `docs/architecture.svg`
-
-Não commite `.env`, chaves de API, sessões do WhatsApp, bancos locais ou arquivos gerados.

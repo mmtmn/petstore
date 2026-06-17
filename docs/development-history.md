@@ -86,8 +86,6 @@ Trivy Dockerfile: 0 misconfigurations
 
 Em produção, a auditoria do host foi guiada por Lynis e revisão manual. As ações aplicadas estão no runbook de produção: UFW, SSH apenas por chave, root login desativado, senha SSH desativada, fail2ban, unattended-upgrades, Certbot timer, headers de segurança no Nginx e isolamento básico nos units systemd.
 
-Valores reais de ambiente e segredos não fazem parte da documentação nem do repositório.
-
 ## Desafios Antes Da Produção
 
 - **QR e pareamento do WhatsApp:** o QR do Baileys podia expirar ou falhar. O fluxo passou a documentar `connect`, `qr --no-watch`, `pair` por telefone e checagem de status.
@@ -126,4 +124,3 @@ Valores reais de ambiente e segredos não fazem parte da documentação nem do r
 - Validar localmente antes de publicar.
 - Rebuildar apenas o serviço afetado em produção.
 - Confirmar health checks depois de deploy.
-- Não documentar valores reais de ambiente, tokens, sessões do WhatsApp ou credenciais.

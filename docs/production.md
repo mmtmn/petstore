@@ -64,7 +64,7 @@ PETSTORE_SIM_API_HOST
 PETSTORE_SIM_API_PORT
 ```
 
-Não documente os valores reais dessas variáveis. O arquivo contém segredo de modelo e URLs internas.
+Este runbook lista somente nomes de variáveis.
 
 Portas em escuta:
 
@@ -114,7 +114,7 @@ Estado atual:
 - Certbot timer ativo para renovação.
 - Units systemd usam `NoNewPrivileges=true`, `PrivateTmp=true`, `ProtectSystem=full` e `ReadWritePaths=/opt/petstore` quando possível.
 
-Antes de transformar a demo em operação real, ainda faltam autenticação no dashboard/API, rate limit específico por usuário/telefone e redaction estruturada de logs.
+Lacunas atuais da demo pública: dashboard/API sem autenticação própria, ausência de rate limit por usuário/telefone e logs sem redaction estruturada.
 
 O contexto histórico dos problemas encontrados antes e depois do hardening está em [development-history.md](development-history.md).
 
@@ -175,7 +175,7 @@ https://agenteconversacional.com.br/sim-api/      -> API da simulação
 https://agenteconversacional.com.br/petcare-api/  -> API de domínio
 ```
 
-O frontend em produção deve chamar `/sim-api`, nunca `http://localhost:8790`. Se o console do navegador mostrar CORS ou Local Network Access para `localhost:8790`, o bundle web foi buildado com configuração errada ou o navegador está com bundle antigo em cache.
+No build correto de produção, o frontend chama `/sim-api` e não contém `http://localhost:8790`. CORS ou Local Network Access para `localhost:8790` indicam bundle web antigo ou build com configuração local.
 
 Configuração Nginx sanitizada:
 
@@ -317,10 +317,3 @@ Resultados esperados:
 - fora do expediente, retirada imediata continua pendente e não baixa estoque;
 - veterinária e adoção entram como jornadas próprias;
 - pedido fora do escopo é recusado com `[Assistente]`.
-
-## Segurança Operacional
-
-- Não coloque `.env`, chaves de API, sessões do WhatsApp ou backups no Git.
-- Não exponha Postgres, Omni API, Genie internals ou portas locais diretamente na internet.
-- O dashboard público é uma demo operacional; antes de uso real, adicione autenticação, rate limit e redaction de logs.
-- Rode `bun run security:scan` antes de entregas relevantes.

@@ -139,7 +139,7 @@ genie serve start
 - usa `GENIE_NATS_URL=localhost:4222` por padrão;
 - imprime próximos comandos de QR/pairing.
 
-Use os scripts locais para este projeto. Se estiver montando outro projeto do zero seguindo apenas upstream, use o fluxo canônico `genie agent register` + `omni connect`.
+Neste projeto, os scripts locais encapsulam o fluxo canônico upstream `genie agent register` + `omni connect`.
 
 ## O Turno WhatsApp Neste Projeto
 
@@ -317,7 +317,7 @@ omni chats messages <chat-id> --limit 10 --rich
 omni events list --type "message.*" --since 30m
 ```
 
-Depois rode o helper em modo seco:
+Helper em modo seco:
 
 ```bash
 ./whatsapp-turn --dry-run --instance-id <instance-id> --chat-id <chat-id>
@@ -375,7 +375,7 @@ Para transformar este projeto em outro agente:
 5. Preserve resposta profissional para formatos inválidos.
 6. Preserve testes de prompt injection, texto longo, mídia e comandos internos.
 7. Atualize `scripts/register-agent.sh` se o nome do agente mudar.
-8. Rode `./scripts/wire-omni.sh <instance-id>` novamente.
+8. Reconexão Omni/Genie: `./scripts/wire-omni.sh <instance-id>`.
 
 ## Fontes Primárias Consultadas
 

@@ -41,21 +41,21 @@ Auditoria prática do código local para o teste técnico: WhatsApp via Omni, Ge
 | Mensagens inválidas sem resposta | Fallback profissional para mídia, texto ausente, texto inválido, texto longo e falha temporária | Baixo |
 | Mensagens muito longas | Limite de 2000 caracteres antes de acionar ferramentas/modelo | Baixo |
 | Entrada HTTP inválida | Zod + 4xx + limite de body | Baixo |
-| Vazamento de segredos | `.env` fora do git e README orienta não commitar | Médio se operador colar chave em logs |
+| Exposição de ambiente | Arquivos locais ignorados e Trivy com verificação de credenciais | Médio se operador colar credencial em logs |
 | Dependência de WhatsApp/Baileys | Pairing documentado e troubleshooting | Médio por instabilidade externa |
 | Dashboard de demo sem autenticação | Nginx expõe apenas rotas necessárias; serviços ficam em localhost; sem segredos no frontend; uso limitado a demonstração | Médio se usado como operação real |
 | Postgres local com senha padrão | Adequado para demo local | Alto se usado fora de ambiente local |
 | Scanner SCA dependente de rede | Bun/OSV e Trivy consultam bases externas/cache local | Baixo para demo, médio em CI sem rede |
 
-## Recomendações Antes De Produção
+## Lacunas Conhecidas
 
-- Colocar autenticação no dashboard e na API de simulação.
-- Trocar credenciais padrão do Postgres.
-- Adicionar rate limit no HTTP e no fluxo WhatsApp.
-- Adicionar logs estruturados com redaction de telefone e mensagens sensíveis.
-- Adicionar testes end-to-end em ambiente controlado de Omni.
-- Fazer scan de dependências em CI.
-- Proteger endpoints mutáveis da simulação, como avanço manual de tick, antes de uso fora da demo.
+- Dashboard e API de simulação sem autenticação própria.
+- Postgres local com credenciais de demonstração.
+- HTTP e fluxo WhatsApp sem rate limit dedicado.
+- Logs sem redaction estruturada de telefone e mensagens sensíveis.
+- Ausência de teste end-to-end automatizado com Omni real.
+- Scan de dependências ainda local, fora de CI.
+- Endpoints mutáveis da simulação adequados para demo, não para operação pública aberta.
 
 ## Comandos De Verificação
 
