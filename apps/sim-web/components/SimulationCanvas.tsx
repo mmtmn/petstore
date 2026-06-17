@@ -81,7 +81,7 @@ type Point = { x: number; y: number };
 
 const WORLD_WIDTH = 960;
 const WORLD_HEIGHT = 540;
-const CANVAS_LABEL_PADDING = 6;
+const CANVAS_LABEL_PADDING = 12;
 const STEP_MS = 5200;
 const END_PAUSE_MS = 900;
 const TAU = Math.PI * 2;
@@ -177,12 +177,13 @@ function mixPoint(start: Point, end: Point, amount: number): Point {
   return { x: lerp(start.x, end.x, next), y: lerp(start.y, end.y, next) };
 }
 
-function labelBox(x: number, y: number, width: number, height: number): { x: number; y: number; width: number } {
+function labelBox(x: number, y: number, width: number, height: number): { x: number; y: number; width: number; height: number } {
   const safeWidth = Math.min(width, WORLD_WIDTH - CANVAS_LABEL_PADDING * 2);
   return {
     x: clamp(x, CANVAS_LABEL_PADDING, WORLD_WIDTH - safeWidth - CANVAS_LABEL_PADDING),
     y: clamp(y, CANVAS_LABEL_PADDING, WORLD_HEIGHT - height - CANVAS_LABEL_PADDING),
     width: safeWidth,
+    height,
   };
 }
 
@@ -1005,17 +1006,18 @@ function drawActor(
     context.fillRect(x + 23, y - 42, 6, 6);
   }
 
-  const labelWidth = Math.min(176, Math.max(48, label.length * 8 + 14));
+  const labelText = truncateText(label, 20);
+  const labelWidth = Math.min(176, Math.max(52, labelText.length * 8 + 16));
   const actorLabelBox = labelBox(x - labelWidth / 2, y - 102, labelWidth, 22);
   context.fillStyle = '#fffdfa';
   context.strokeStyle = '#202733';
   context.lineWidth = 3;
-  context.fillRect(Math.round(actorLabelBox.x), Math.round(actorLabelBox.y), actorLabelBox.width, 22);
-  context.strokeRect(Math.round(actorLabelBox.x), Math.round(actorLabelBox.y), actorLabelBox.width, 22);
+  context.fillRect(Math.round(actorLabelBox.x), Math.round(actorLabelBox.y), actorLabelBox.width, actorLabelBox.height);
+  context.strokeRect(Math.round(actorLabelBox.x), Math.round(actorLabelBox.y), actorLabelBox.width, actorLabelBox.height);
   context.fillStyle = '#202733';
   context.font = '11px ui-monospace, monospace';
   context.textAlign = 'center';
-  context.fillText(label, Math.round(actorLabelBox.x + actorLabelBox.width / 2), Math.round(actorLabelBox.y + 15), actorLabelBox.width - 10);
+  context.fillText(labelText, Math.round(actorLabelBox.x + actorLabelBox.width / 2), Math.round(actorLabelBox.y + 15), actorLabelBox.width - 10);
   context.textAlign = 'left';
 }
 

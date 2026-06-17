@@ -150,15 +150,18 @@ h1 {
   background: var(--panel);
   box-shadow: 5px 5px 0 rgba(25, 32, 42, 0.18);
   padding: 14px;
+  min-width: 0;
 }
 
 .finance {
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
 .finance strong {
-  font-size: 30px;
+  font-size: clamp(24px, 2.2vw, 30px);
+  line-height: 1;
+  overflow-wrap: anywhere;
 }
 
 .finance span {
@@ -173,19 +176,20 @@ h1 {
 
 .profile-list {
   display: grid;
-  gap: 10px;
+  gap: 8px;
+  align-content: start;
   min-height: 0;
 }
 
 .profile-button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
+  gap: 10px;
   align-items: center;
   width: 100%;
   text-align: left;
   background: #fffdfa;
-  padding: 10px;
+  padding: 8px 9px;
   min-width: 0;
 }
 
@@ -198,13 +202,15 @@ h1 {
 .profile-button strong,
 .profile-button small {
   overflow-wrap: anywhere;
+  line-height: 1.18;
 }
 
 .profile-button small,
 .profile-button em {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
   font-style: normal;
+  line-height: 1.2;
 }
 
 .profile-button em {
@@ -326,7 +332,7 @@ h1 {
 }
 
 .columns {
-  grid-template-columns: 1.2fr 1fr 0.8fr;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 360px;
   margin-top: 16px;
 }
 
@@ -334,15 +340,16 @@ h1 {
 .inventory {
   display: grid;
   gap: 8px;
+  min-width: 0;
 }
 
 .feed article {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr) 92px;
-  gap: 8px;
-  align-items: center;
+  grid-template-columns: minmax(92px, 0.38fr) minmax(0, 1fr) minmax(74px, auto);
+  gap: 12px;
+  align-items: start;
   border-bottom: 1px solid #d9d2c3;
-  padding-bottom: 8px;
+  padding: 2px 0 9px;
 }
 
 .feed article.message-item {
@@ -357,28 +364,35 @@ h1 {
 
 .inventory div {
   display: grid;
-  grid-template-columns: 48px minmax(126px, 1fr) 82px;
-  gap: 8px;
-  align-items: center;
+  grid-template-columns: minmax(38px, auto) minmax(0, 1fr) minmax(74px, auto);
+  gap: 12px;
+  align-items: start;
   border-bottom: 1px solid #d9d2c3;
-  padding-bottom: 8px;
+  padding: 2px 0 9px;
 }
 
 .feed article strong,
 .inventory strong {
   overflow-wrap: break-word;
+  line-height: 1.25;
 }
 
 .feed span,
 .inventory span {
   color: var(--muted);
   font-size: 12px;
+  line-height: 1.25;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .feed small,
 .inventory small {
   text-align: right;
   color: var(--muted);
+  line-height: 1.25;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .message-item small {
@@ -408,6 +422,10 @@ h1 {
 @media (max-width: 1120px) and (min-width: 961px) {
   .dashboard {
     grid-template-columns: minmax(0, 1fr) 320px;
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 320px;
   }
 
   .side {

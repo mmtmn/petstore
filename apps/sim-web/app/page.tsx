@@ -95,7 +95,7 @@ const labels: Record<Role, string> = {
   vet: 'Veterinário',
   clerk: 'Atendente',
   delivery: 'Entregador',
-  pet_owner: 'Responsável pelo animal de estimação',
+  pet_owner: 'Responsável',
   pet_adopter: 'Adotante',
 };
 
@@ -149,7 +149,7 @@ function roleLabel(role: Role): string {
 function displayNameForRole(rawName: string | undefined, role: Role): string {
   const clean = rawName?.replace(/\s+Demo$/i, '').trim();
   if (!clean) return roleLabel(role);
-  if (role === 'pet_owner' && /^(tutor|cliente|pet owner|responsável|responsavel)$/i.test(clean)) return 'Responsável pelo animal de estimação';
+  if (role === 'pet_owner' && /^(tutor|cliente|pet owner|responsável|responsavel)$/i.test(clean)) return 'Responsável';
   if (role === 'owner' && /^owner$/i.test(clean)) return 'Proprietário';
   if (role === 'vet' && /^vet$/i.test(clean)) return 'Veterinário';
   if (role === 'clerk' && /^clerk$/i.test(clean)) return 'Atendente';
