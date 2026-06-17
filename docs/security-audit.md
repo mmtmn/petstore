@@ -22,6 +22,8 @@ Auditoria prática do código local para o teste técnico: WhatsApp via Omni, Ge
 - **Idempotência:** `whatsappMessageId` evita duplicar eventos quando o turno é reprocessado.
 - **Pendências resolvidas:** follow-ups de WhatsApp usam `continuedFromEventId` para não executar a mesma retirada/consulta várias vezes.
 - **Proxy em produção:** o dashboard público usa rota relativa `/sim-api`, evitando chamadas do navegador para serviços locais como `localhost:8790`.
+- **Hardening do droplet:** UFW ativo, SSH por chave, root login desativado, senha SSH desativada, fail2ban em `sshd`, unattended-upgrades e Certbot timer.
+- **Isolamento systemd:** serviços próprios usam `NoNewPrivileges`, `PrivateTmp`, `ProtectSystem=full` e portas internas em `127.0.0.1` quando aplicável.
 - **Segredos fora do git:** `.env` não deve ser commitado; `.env.example` só documenta nomes de variáveis.
 - **SCA local:** Bun Security Scanner API usa `@bun-security-scanner/osv` no root e no `apps/sim-web`.
 - **Scanner amplo:** `scripts/security-scan.sh` roda OSV/Bun e Trivy para dependências, segredos e misconfig.
@@ -41,7 +43,7 @@ Auditoria prática do código local para o teste técnico: WhatsApp via Omni, Ge
 | Entrada HTTP inválida | Zod + 4xx + limite de body | Baixo |
 | Vazamento de segredos | `.env` fora do git e README orienta não commitar | Médio se operador colar chave em logs |
 | Dependência de WhatsApp/Baileys | Pairing documentado e troubleshooting | Médio por instabilidade externa |
-| Dashboard de demo sem autenticação | Nginx expõe apenas rotas necessárias; sem segredos no frontend; uso limitado a demonstração | Médio se usado como operação real |
+| Dashboard de demo sem autenticação | Nginx expõe apenas rotas necessárias; serviços ficam em localhost; sem segredos no frontend; uso limitado a demonstração | Médio se usado como operação real |
 | Postgres local com senha padrão | Adequado para demo local | Alto se usado fora de ambiente local |
 | Scanner SCA dependente de rede | Bun/OSV e Trivy consultam bases externas/cache local | Baixo para demo, médio em CI sem rede |
 

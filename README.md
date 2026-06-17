@@ -285,7 +285,7 @@ O dashboard de produção usa Nginx como proxy:
 
 Em produção o frontend usa `/sim-api` por padrão, para evitar chamadas do navegador para `localhost:8790`. Em desenvolvimento, sem `NEXT_PUBLIC_SIM_API_URL`, ele usa `http://localhost:8790`.
 
-Veja o runbook curto em [docs/production.md](docs/production.md).
+Veja o runbook e o histórico de como a produção foi montada em [docs/production.md](docs/production.md).
 
 ## Comandos Úteis
 
