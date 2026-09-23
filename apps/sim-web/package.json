@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "@bun-security-scanner/osv": "^1.0.0",
-    "@types/node": "^25.0.0",
+    "@types/node": "^26.6.2",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "typescript": "^6.0.0"
